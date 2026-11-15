@@ -47,6 +47,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<RefreshToken>(rt =>
         {
             rt.HasIndex(x => x.TokenHash).IsUnique();
+            rt.HasIndex(x => new { x.UserId, x.SessionId });
             rt.HasOne(x => x.User)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)

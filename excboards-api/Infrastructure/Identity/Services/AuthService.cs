@@ -165,13 +165,9 @@ public class AuthService(
 
     private async Task<TokenPair> IssueTokenAsync(User user)
     {
-        await tokenService.RevokeRefreshTokensForUserAsync(user.Id);
-
+        // Logging in on one device must not sign the user out on the others.
         var roles = await userManager.GetRolesAsync(user);
-        var accessToken = await tokenService.GenerateAccessTokenAsync(user.Id, user.UserName!, user.Email!, roles);
-        var refreshToken = await tokenService.GenerateRefreshTokenAsync(user.Id);
-        
-        return new TokenPair(accessToken, refreshToken);
+        return await tokenService.IssueSessionAsync(user.Id, user.UserName!, user.Email!, roles);
     }
     
 }

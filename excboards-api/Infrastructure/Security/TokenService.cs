@@ -14,6 +14,10 @@ namespace Infrastructure.Security;
 
 public class TokenService : ITokenService
 {
+    public const string SessionIdClaim = "session_id";
+    
+    private static readonly TimeSpan RotationGracePeriod = TimeSpan.FromSeconds(30);
+
     private readonly JwtOptions _options;
     private readonly SymmetricSecurityKey _signingKey;
     private readonly AppDbContext _db;
@@ -27,12 +31,22 @@ public class TokenService : ITokenService
         _userManager = userManager;
     }
 
-    public Task<string> GenerateAccessTokenAsync(Guid userId, string userName, string email,
+    public async Task<TokenPair> IssueSessionAsync(Guid userId, string userName, string email,
         IEnumerable<string>? roles = null)
+    {
+        var sessionId = Guid.NewGuid();
+        var access = GenerateAccessToken(userId, userName, email, sessionId, roles);
+        var refresh = await AddRefreshTokenAsync(userId, sessionId);
+        return new TokenPair(access, refresh);
+    }
+
+    private string GenerateAccessToken(Guid userId, string userName, string email, Guid sessionId,
+        IEnumerable<string>? roles)
     {
         var claims = new List<Claim>
         {
             new(ClaimTypes.Sid, userId.ToString()),
+            new(SessionIdClaim, sessionId.ToString()),
             new(ClaimTypes.Name, userName),
             new(ClaimTypes.Email, email),
         };
@@ -48,16 +62,17 @@ public class TokenService : ITokenService
             Audience = _options.Audience,
             SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha512Signature),
         });
-        return Task.FromResult(handler.WriteToken(token));
+        return handler.WriteToken(token);
     }
 
-    public async Task<string> GenerateRefreshTokenAsync(Guid userId)
+    private async Task<string> AddRefreshTokenAsync(Guid userId, Guid sessionId)
     {
         var raw = Guid.NewGuid().ToString("N");
         _db.RefreshTokens.Add(new RefreshToken
         {
             TokenHash = TokenHasher.Hash(raw),
             UserId = userId,
+            SessionId = sessionId,
             Expires = DateTime.UtcNow.AddDays(_options.RefreshTokenDays),
         });
         await _db.SaveChangesAsync();
@@ -75,9 +90,12 @@ public class TokenService : ITokenService
 
         if (existing.IsUsed)
         {
-            // Reuse of an already-rotated refresh token indicates the token was stolen; nuke entire generation
-            // session this user holds rather than just the one that got reused.
-            await _db.RefreshTokens.Where(t => t.UserId == existing.UserId).ExecuteDeleteAsync();
+            if (existing.UsedAt is { } usedAt && DateTime.UtcNow - usedAt < RotationGracePeriod)
+                return RefreshOutcome.Fail(RefreshTokenFailure.JustRotated);
+            
+            await _db.RefreshTokens
+                .Where(t => t.UserId == existing.UserId && t.SessionId == existing.SessionId)
+                .ExecuteDeleteAsync();
             return RefreshOutcome.Fail(RefreshTokenFailure.Reused);
         }
 
@@ -89,21 +107,22 @@ public class TokenService : ITokenService
         }
 
         existing.IsUsed = true;
-        var newRaw = Guid.NewGuid().ToString("N");
-        _db.RefreshTokens.Add(new RefreshToken
-        {
-            TokenHash = TokenHasher.Hash(newRaw),
-            UserId = existing.UserId,
-            Expires = DateTime.UtcNow.AddDays(_options.RefreshTokenDays),
-        });
-        await _db.SaveChangesAsync();
+        existing.UsedAt = DateTime.UtcNow;
+
+        var sessionId = existing.SessionId == Guid.Empty ? Guid.NewGuid() : existing.SessionId;
+        var newRaw = await AddRefreshTokenAsync(existing.UserId, sessionId);
 
         var roles = await _userManager.GetRolesAsync(existing.User);
-        var newAccess = await GenerateAccessTokenAsync(
-            existing.UserId, existing.User.UserName!, existing.User.Email!, roles);
+        var newAccess = GenerateAccessToken(
+            existing.UserId, existing.User.UserName!, existing.User.Email!, sessionId, roles);
 
         return RefreshOutcome.Ok(new TokenPair(newAccess, newRaw));
     }
+
+    public async Task RevokeSessionAsync(Guid userId, Guid sessionId) =>
+        await _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.SessionId == sessionId)
+            .ExecuteDeleteAsync();
 
     public async Task RevokeRefreshTokensForUserAsync(Guid userId) =>
         await _db.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();

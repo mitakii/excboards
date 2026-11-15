@@ -6,6 +6,7 @@ using excboards_api.Attributes;
 using excboards_api.Contracts.Auth;
 using excboards_api.Extensions;
 using Infrastructure.Identity;
+using Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -96,9 +97,16 @@ public class AuthController(
     public async Task<IActionResult> Refresh()
     {
         if (!Request.Cookies.TryGetValue(AuthCookieNames.RefreshToken, out var raw) || string.IsNullOrEmpty(raw))
+        {
+            Response.ClearAuthCookies(_jwtOptions);
             return Unauthorized();
+        }
 
         var outcome = await tokenService.RefreshTokensAsync(raw);
+
+        if (outcome.Failure == RefreshTokenFailure.JustRotated)
+            return Conflict();
+        
         if (!outcome.Succeeded)
         {
             Response.ClearAuthCookies(_jwtOptions);
@@ -113,7 +121,10 @@ public class AuthController(
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
-        await tokenService.RevokeRefreshTokensForUserAsync(User.GetUserId());
+        if (Guid.TryParse(User.FindFirstValue(TokenService.SessionIdClaim), out var sessionId))
+            await tokenService.RevokeSessionAsync(User.GetUserId(), sessionId);
+        else
+            await tokenService.RevokeRefreshTokensForUserAsync(User.GetUserId());
         Response.ClearAuthCookies(_jwtOptions);
         return Ok();
     }

@@ -15,8 +15,9 @@ public sealed class RefreshTokenCleanupJob(
         try
         {
             var now = DateTime.UtcNow;
+            var usedBefore = now.AddMinutes(-5);
             var deleted = await db.RefreshTokens
-                .Where(t => t.IsUsed || t.Expires < now)
+                .Where(t => (t.IsUsed && (t.UsedAt == null || t.UsedAt < usedBefore)) || t.Expires < now)
                 .ExecuteDeleteAsync(stoppingToken);
             if (deleted > 0)
                 logger.LogInformation("Cleaned up {Count} stale refresh tokens", deleted);

@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { clearFileCache } from "@/lib/fileCache";
 import { clearRecentBoards } from "@/lib/recentBoards";
 import { clearRecentUsers } from "@/lib/recentUsers";
 import * as authApi from "./api";
@@ -14,6 +15,7 @@ export const AUTH_STATUS_KEY = ["auth", "status"];
 function resetSessionState(queryClient: QueryClient) {
   clearRecentBoards();
   clearRecentUsers();
+  void clearFileCache();
   // Keep the auth query: removing it detaches components still watching it, and they
   // only pick up a replacement on their next render. Everything else is per-user data.
   queryClient.removeQueries({

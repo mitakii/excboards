@@ -87,6 +87,14 @@ api.interceptors.response.use(
 
         return api(originalRequest);
       } catch (refreshError) {
+        const status = axios.isAxiosError(refreshError)
+          ? refreshError.response?.status
+          : undefined;
+        if (status === 401 || status === 409) {
+          processQueue();
+          return api(originalRequest);
+        }
+
         processQueue(refreshError);
 
         return Promise.reject(refreshError);

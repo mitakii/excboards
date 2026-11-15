@@ -104,6 +104,7 @@ app.UseRouting();
 app.UseCors("ExcboardsFrontend");
 
 app.UseAuthentication();
+app.UseExpiredSessionChallenge();
 app.UseAuthorization();
 app.UseRateLimiter();
 

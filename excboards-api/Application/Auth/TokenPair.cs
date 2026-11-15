@@ -7,6 +7,7 @@ public enum RefreshTokenFailure
     NotFound,
     Reused,
     Expired,
+    JustRotated,
 }
 
 public sealed class RefreshOutcome
