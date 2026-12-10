@@ -3,7 +3,7 @@ import {
   BookmarkIcon,
   HistoryIcon,
   LayoutGridIcon,
-  SparklesIcon,
+  SquareChevronDown,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AuthUser } from "@/features/auth/api";
@@ -21,7 +21,7 @@ export function HomeBoardTabs({ user }: { user: AuthUser }) {
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList aria-label="Boards">
         <TabsTrigger value="latest">
-          <SparklesIcon />
+          <SquareChevronDown />
           Latest
         </TabsTrigger>
         <TabsTrigger value="yours">
@@ -49,7 +49,10 @@ export function HomeBoardTabs({ user }: { user: AuthUser }) {
       <TabsContent value="bookmarked">
         <BookmarkedBoardsSection
           maxPages={3}
-          viewAll={{ to: `${profilePath(user.userName)}?tab=bookmarks`, label: "View all bookmarks" }}
+          viewAll={{
+            to: `${profilePath(user.userName)}?tab=bookmarks`,
+            label: "View all bookmarks",
+          }}
         />
       </TabsContent>
     </Tabs>
