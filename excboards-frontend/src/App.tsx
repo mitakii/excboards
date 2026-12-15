@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/layout/Layout";
-import { NotFound } from "@/components/NotFound";
+import { RouteNotFound } from "@/components/NotFound";
 import { Spinner } from "@/components/ui/spinner";
 import { lazyPage } from "@/lib/lazyPage";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
@@ -81,7 +81,7 @@ function App() {
             </Route>
 
             <Route path="u/:username" element={<ProfilePage />} />
-            <Route path="*" element={<NotFound />} />
+            <Route path="*" element={<RouteNotFound />} />
           </Route>
         </Routes>
       </ErrorBoundary>

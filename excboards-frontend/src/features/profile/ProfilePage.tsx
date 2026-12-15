@@ -28,6 +28,8 @@ export function ProfilePage() {
       : profile.data
         ? {
             title: `${profile.data.username} — excboards`,
+            // stored spelling, so /u/Alice and /u/alice count as one page
+            canonical: `/u/${encodeURIComponent(profile.data.username)}`,
             description: `Excalidraw boards by ${profile.data.username} on excboards. Member since ${new Date(
               profile.data.createdAtUtc
             ).toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`,

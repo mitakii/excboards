@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { FileQuestionIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStatus } from "@/features/auth/queries";
+import { usePageMeta } from "@/lib/usePageMeta";
 
 interface NotFoundProps {
   title?: string;
@@ -38,4 +39,10 @@ export function NotFound({
       </div>
     </div>
   );
+}
+
+/** Catch-all route: noindex, so unknown URLs aren't indexed as soft 404s. */
+export function RouteNotFound() {
+  usePageMeta({ title: "Page not found — excboards", noindex: true });
+  return <NotFound />;
 }

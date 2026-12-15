@@ -33,4 +33,13 @@ public class SitemapRepository(AppDbContext context) : ISitemapRepository
             .Select(x => new SitemapUserEntry(x.UserName, x.LastBoardUpdate))
             .ToListAsync();
     }
+
+    public Task<Guid?> GetWorldBoardIdAsync(DateOnly monthStart)
+    {
+        return context.WorldBoards
+            .AsNoTracking()
+            .Where(w => w.CreatedAt == monthStart)
+            .Select(w => (Guid?)w.Id)
+            .FirstOrDefaultAsync();
+    }
 }

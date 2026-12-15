@@ -25,6 +25,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
@@ -145,6 +146,8 @@ public static class InfrastructureServiceCollectionExtensions
         builder.Services.AddScoped<LikeService>();
         builder.Services.Configure<SitemapOptions>(builder.Configuration.GetSection("Sitemap"));
         builder.Services.AddScoped<SitemapService>();
+        // SitemapService needs the clock for the running month's World board
+        builder.Services.TryAddSingleton(TimeProvider.System);
 
         // only needed for CachedPermissionService as internal
         builder.Services.AddScoped<PermissionService>();

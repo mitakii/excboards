@@ -19,7 +19,8 @@ public class SitemapServiceTests
         var bytes = SitemapService.Render(
             "https://excb.example.com",
             [new SitemapBoardEntry(boardId, updated)],
-            [new SitemapUserEntry("a b&c", updated)]);
+            [new SitemapUserEntry("a b&c", updated)],
+            new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc));
 
         var text = Encoding.UTF8.GetString(bytes);
         Assert.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", text); // no BOM, utf-8 declared
@@ -31,11 +32,21 @@ public class SitemapServiceTests
             [
                 "https://excb.example.com/",
                 "https://excb.example.com/world",
-                "https://excb.example.com/search",
                 $"https://excb.example.com/boards/{boardId}",
                 "https://excb.example.com/u/a%20b%26c",
             ],
             locs);
-        Assert.Equal("2026-11-01T08:30:00Z", urls[3].Element(Ns + "lastmod")!.Value);
+        // every entry has a lastmod: home = newest public board, world = its scene's last save
+        Assert.All(urls, u => Assert.NotNull(u.Element(Ns + "lastmod")));
+        Assert.Equal("2026-11-01T08:30:00Z", urls[0].Element(Ns + "lastmod")!.Value);
+        Assert.Equal("2026-12-03T10:00:00Z", urls[1].Element(Ns + "lastmod")!.Value);
+        Assert.Equal("2026-11-01T08:30:00Z", urls[2].Element(Ns + "lastmod")!.Value);
+    }
+
+    [Fact]
+    public void Render_NoSearchPage()
+    {
+        var text = Encoding.UTF8.GetString(SitemapService.Render("https://excb.example.com", [], [], null));
+        Assert.DoesNotContain("/search", text);
     }
 }

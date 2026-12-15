@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { LoadMore } from "@/components/LoadMore";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage } from "@/lib/api";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { SEARCH_MODE_LABEL } from "./parseQuery";
 import { useInfiniteSearch } from "./queries";
 import type { BoardSearchResult, UserSearchResult } from "./api";
@@ -14,6 +15,12 @@ const PAGE_SIZE = 12;
 export function SearchPage() {
   const [searchParams] = useSearchParams();
   const raw = searchParams.get("q") ?? "";
+  // result pages are thin and endless: reachable, never indexed
+  usePageMeta({
+    title: raw.trim() ? `Search: ${raw.trim()} — excboards` : "Search — excboards",
+    description: "Search excboards for Excalidraw boards, tags and users.",
+    noindex: true,
+  });
   // A new query is a new cache key, so it starts again from the first page.
   const {
     parsed,

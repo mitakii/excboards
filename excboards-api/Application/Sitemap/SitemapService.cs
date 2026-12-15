@@ -1,25 +1,29 @@
 using System.Globalization;
 using System.Text;
 using System.Xml;
+using Application.Interfaces;
+using Application.Storage;
 using Domain.Dto;
+using Domain.Entities;
 using Domain.Interfaces;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Options;
 
 namespace Application.Sitemap;
 
-public class SitemapService(ISitemapRepository repository, HybridCache cache, IOptions<SitemapOptions> options)
+public class SitemapService(
+    ISitemapRepository repository,
+    IFileRepository files,
+    HybridCache cache,
+    IOptions<SitemapOptions> options,
+    TimeProvider clock)
 {
     public const int MaxUrls = 50_000;
     private const string CacheKey = "sitemap:xml";
     private const string Ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
 
-    private static readonly (string Path, string ChangeFreq, string Priority)[] StaticPages =
-    [
-        ("/", "daily", "1.0"),
-        ("/world", "daily", "0.8"),
-        ("/search", "weekly", "0.5"),
-    ];
+    // Only indexable pages: /search (noindex) and the auth pages (robots.txt) stay out
+    private const int StaticPageCount = 2;
 
     public async Task<byte[]> GetXmlAsync()
     {
@@ -40,14 +44,32 @@ public class SitemapService(ISitemapRepository repository, HybridCache cache, IO
         if (string.IsNullOrWhiteSpace(siteUrl))
             throw new InvalidOperationException("Sitemap:SiteUrl is missing");
 
-        var boardLimit = MaxUrls - StaticPages.Length;
+        var boardLimit = MaxUrls - StaticPageCount;
         var boards = await repository.GetPublishedBoardsAsync(boardLimit);
         var users = await repository.GetUsersWithPublishedBoardsAsync(boardLimit - boards.Count);
 
-        return Render(siteUrl, boards, users);
+        return Render(siteUrl, boards, users, await GetWorldLastModifiedAsync());
     }
 
-    public static byte[] Render(string siteUrl, IEnumerable<SitemapBoardEntry> boards, IEnumerable<SitemapUserEntry> users)
+    // /world shows the running month's board: it changes whenever its scene is saved
+    private async Task<DateTime?> GetWorldLastModifiedAsync()
+    {
+        var monthStart = WorldBoard.MonthStart(clock.GetUtcNow().UtcDateTime);
+        var worldId = await repository.GetWorldBoardIdAsync(monthStart);
+        if (worldId is not { } id)
+            return null;
+
+        var scene = await files.ListObjectsAsync(BoardFileKeys.Scene(id));
+        return scene.Count > 0
+            ? scene.Max(o => o.LastModified)
+            : monthStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+    }
+
+    public static byte[] Render(
+        string siteUrl,
+        IReadOnlyList<SitemapBoardEntry> boards,
+        IEnumerable<SitemapUserEntry> users,
+        DateTime? worldLastModified)
     {
         using var stream = new MemoryStream();
         var settings = new XmlWriterSettings
@@ -61,8 +83,10 @@ public class SitemapService(ISitemapRepository repository, HybridCache cache, IO
             xml.WriteStartDocument();
             xml.WriteStartElement("urlset", Ns);
 
-            foreach (var page in StaticPages)
-                WriteUrl(xml, siteUrl + page.Path, null, page.ChangeFreq, page.Priority);
+            // the home page lists the latest public boards
+            DateTime? homeLastModified = boards.Count > 0 ? boards.Max(b => b.Updated) : null;
+            WriteUrl(xml, siteUrl + "/", homeLastModified, "daily", "1.0");
+            WriteUrl(xml, siteUrl + "/world", worldLastModified, "daily", "0.8");
 
             foreach (var board in boards)
                 WriteUrl(xml, $"{siteUrl}/boards/{board.Id}", board.Updated, null, null);

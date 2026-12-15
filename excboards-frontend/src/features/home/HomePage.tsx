@@ -1,5 +1,6 @@
 import { useStatus } from "@/features/auth/queries";
 import { HomeSearch } from "@/features/search/components/HomeSearch";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { staggerDelay } from "@/lib/utils";
 import { WorldBoardSection } from "@/features/worldBoard/components/WorldBoardSection";
 import { LandingHero } from "./components/LandingHero";
@@ -11,6 +12,7 @@ const ENTRANCE_CLASS =
 
 export function HomePage() {
   const { data: user, isLoading } = useStatus();
+  usePageMeta({ canonical: "/" });
 
   if (isLoading) return null;
 

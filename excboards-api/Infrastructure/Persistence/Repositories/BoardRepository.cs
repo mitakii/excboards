@@ -143,7 +143,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
         if (cursor is { } c)
             q = q.Where(ub => EF.Functions.LessThan(
                 ValueTuple.Create(ub.Updated, ub.Id), ValueTuple.Create(c.At, c.Id)));
-
+        
         var rows = await q
             .OrderByDescending(ub => ub.Updated)
             .ThenByDescending(ub => ub.Id)

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { NotFound } from "@/components/NotFound";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage, isNotFoundError } from "@/lib/api";
+import { formatMonth, usePageMeta } from "@/lib/usePageMeta";
 import { useStatus } from "@/features/auth/queries";
 import { BoardCanvas } from "@/features/boards/components/BoardCanvas";
 import { formatWorldBoardMonth, WORLD_BOARD_API, type WorldBoard } from "./api";
@@ -37,6 +38,7 @@ export function WorldBoardPage() {
 }
 
 function WorldBoardNotFound() {
+  usePageMeta({ title: "World board not found — excboards", noindex: true });
   return (
     <NotFound
       title="World board not found"
@@ -53,7 +55,25 @@ function CenteredSpinner() {
   );
 }
 
+/** Own title per month; the running month's board is the one page /world. */
+function worldBoardMeta(board: WorldBoard) {
+  const [year, month] = board.createdAt.split("-").map(Number);
+  const name = formatMonth(new Date(Date.UTC(year, month - 1, 1)));
+  const now = new Date();
+  const current =
+    year > now.getUTCFullYear() ||
+    (year === now.getUTCFullYear() && month - 1 >= now.getUTCMonth());
+  return {
+    title: `World board — ${name} — excboards`,
+    canonical: current ? "/world" : `/world/${board.id}`,
+    description: current
+      ? `The shared World board for ${name}: one Excalidraw canvas that everyone on excboards draws on together in real time. A fresh board starts every month.`
+      : `The archived World board from ${name}: the shared Excalidraw canvas everyone on excboards drew on together that month.`,
+  };
+}
+
 function WorldBoardCanvas({ board }: { board: WorldBoard }) {
+  usePageMeta(worldBoardMeta(board));
   const scene = useWorldBoardScene(board.id);
   const { data: user, isLoading: userLoading } = useStatus();
   const location = useLocation();

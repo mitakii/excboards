@@ -149,6 +149,7 @@ function boardMeta(board: Board, ownerName: string | undefined) {
     : "";
   return {
     title: `${board.name}${byline} — excboards`,
+    canonical: `/boards/${board.id}`,
     description:
       board.description?.trim() ||
       `${board.name} — an Excalidraw board${byline} on excboards.${tags}`,
