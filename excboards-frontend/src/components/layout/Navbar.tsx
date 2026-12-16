@@ -6,6 +6,7 @@ import {
   MoonIcon,
   PenSquareIcon,
   SettingsIcon,
+  ShieldIcon,
   SunIcon,
   UserIcon,
 } from "lucide-react";
@@ -109,6 +110,12 @@ export function Navbar({
                     <SettingsIcon />
                     Settings
                   </DropdownMenuItem>
+                  {user.isAdmin && (
+                    <DropdownMenuItem onClick={() => navigate("/admin")}>
+                      <ShieldIcon />
+                      Admin panel
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={handleToggleTheme}>
                     {resolvedTheme === "dark" ? (
                       <>

@@ -5,6 +5,8 @@ export interface AuthUser {
   userId: string;
   userName: string;
   email: string;
+  /** Site admin; only sent by /api/auth/status (login responses omit it). */
+  isAdmin?: boolean;
 }
 
 export async function fetchStatus(): Promise<AuthUser | null> {

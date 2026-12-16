@@ -31,6 +31,10 @@ public class AuthService(
         if (!check.Succeeded)
             return Error.Unauthorized("Auth.InvalidCredentials", "Invalid username or password.");
 
+        // checked after the password so a ban doesn't reveal that the username exists
+        if (user.IsActivelyBanned(DateTime.UtcNow))
+            return Banned(user);
+
         var tokenPair = await IssueTokenAsync(user);
         return new LoginResult(user.Id, user.UserName!, user.Email!, tokenPair);
     }
@@ -44,8 +48,8 @@ public class AuthService(
         var user = await userManager.FindByLoginAsync("Google", payload.Value.Subject);
         if (user is not null)
         {
-            if(user.IsBanned)
-                return Banned();
+            if (user.IsActivelyBanned(DateTime.UtcNow))
+                return Banned(user);
 
             return GoogleLoginResult.LoggedIn(
                 new LoginResult(user.Id, user.UserName!, user.Email!,
@@ -67,8 +71,8 @@ public class AuthService(
         var existing = await userManager.FindByLoginAsync("Google", payload.Value.Subject);
         if (existing is not null)
         {
-            if (existing.IsBanned)
-                return Banned();
+            if (existing.IsActivelyBanned(DateTime.UtcNow))
+                return Banned(user: existing);
 
             return new LoginResult(existing.Id, existing.UserName!, existing.Email!,
                 await IssueTokenAsync(existing));
@@ -124,7 +128,12 @@ public class AuthService(
     private static Error EmailInUse() => Error.Conflict("Auth.EmailInUse",
         "An account with this email already exists. Sign in with your password and link Google from your profile.");
     
-    private static Error Banned() => Error.Forbidden("Auth.Banned", "User is banned");
+    private static Error Banned(User user)
+    {
+        var until = user.BannedUntil is { } u ? $" until {u:yyyy-MM-dd HH:mm} UTC" : " permanently";
+        var reason = string.IsNullOrWhiteSpace(user.BanReason) ? "" : $" Reason: {user.BanReason}";
+        return Error.Forbidden("Auth.Banned", $"This account is banned{until}.{reason}");
+    }
 
     private async Task<string> GenerateUniqueUserNameAsync(GoogleJsonWebSignature.Payload payload)
     {

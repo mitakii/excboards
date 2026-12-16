@@ -158,12 +158,16 @@ function BoardOverviewContent({
   const myCollaborator = collaborators.find(
     (c) => user && c.userId.toLowerCase() === user.userId.toLowerCase()
   );
+  // site admins get edit + collaborator management everywhere; deleting stays owner-only
+  // here (admins delete from the admin panel, which keeps an audit trail and allows restore)
+  const isSiteAdmin = Boolean(user?.isAdmin);
   const canEdit =
     isOwner ||
+    isSiteAdmin ||
     myCollaborator?.permission === "Editor" ||
     myCollaborator?.permission === "Admin";
   const canManageCollaborators =
-    isOwner || myCollaborator?.permission === "Admin";
+    isOwner || isSiteAdmin || myCollaborator?.permission === "Admin";
 
   function startEditing() {
     setName(data.name);

@@ -6,6 +6,7 @@ import { RouteNotFound } from "@/components/NotFound";
 import { Spinner } from "@/components/ui/spinner";
 import { lazyPage } from "@/lib/lazyPage";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
+import { AdminRoute } from "@/features/admin/AdminRoute";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { GoogleSignupPage } from "@/features/auth/GoogleSignupPage";
@@ -18,6 +19,14 @@ import { SettingsPage } from "@/features/settings/SettingsPage";
 const ViewBoardPage = lazyPage(
   () => import("@/features/boards/ViewBoardPage"),
   "ViewBoardPage"
+);
+const AdminPage = lazyPage(
+  () => import("@/features/admin/AdminPage"),
+  "AdminPage"
+);
+const AdminUserPage = lazyPage(
+  () => import("@/features/admin/AdminUserPage"),
+  "AdminUserPage"
 );
 const WorldBoardPage = lazyPage(
   () => import("@/features/worldBoard/WorldBoardPage"),
@@ -78,6 +87,25 @@ function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="settings" element={<SettingsPage />} />
+            </Route>
+
+            <Route element={<AdminRoute />}>
+              <Route
+                path="admin"
+                element={
+                  <PageSuspense>
+                    <AdminPage />
+                  </PageSuspense>
+                }
+              />
+              <Route
+                path="admin/users/:id"
+                element={
+                  <PageSuspense>
+                    <AdminUserPage />
+                  </PageSuspense>
+                }
+              />
             </Route>
 
             <Route path="u/:username" element={<ProfilePage />} />

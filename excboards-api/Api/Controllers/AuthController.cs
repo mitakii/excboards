@@ -22,7 +22,8 @@ public class AuthController(
     IAuthService authService,
     ITokenService tokenService,
     IOptions<JwtOptions> jwtOptions,
-    ICloudinaryService cloudinaryService) : ControllerBase
+    ICloudinaryService cloudinaryService,
+    IUserAccessService userAccess) : ControllerBase
 {
     private readonly JwtOptions _jwtOptions = jwtOptions.Value;
 
@@ -131,10 +132,15 @@ public class AuthController(
 
     [Authorize]
     [HttpGet("status")]
-    public IActionResult Status() => Ok(new
+    public async Task<IActionResult> Status()
     {
-        userId = User.FindFirstValue(ClaimTypes.Sid),
-        userName = User.FindFirstValue(ClaimTypes.Name),
-        email = User.FindFirstValue(ClaimTypes.Email),
-    });
+        var access = await userAccess.GetAsync(User.GetUserId());
+        return Ok(new
+        {
+            userId = User.FindFirstValue(ClaimTypes.Sid),
+            userName = User.FindFirstValue(ClaimTypes.Name),
+            email = User.FindFirstValue(ClaimTypes.Email),
+            isAdmin = access.IsAdmin,
+        });
+    }
 }

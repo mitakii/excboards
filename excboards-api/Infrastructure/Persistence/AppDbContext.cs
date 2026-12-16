@@ -18,9 +18,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WorldBoard> WorldBoards => Set<WorldBoard>();
     public DbSet<BoardLike> BoardLikes => Set<BoardLike>();
     public DbSet<BoardBookmark>  BoardBookmarks => Set<BoardBookmark>();
+    public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<User>(u =>
+        {
+            u.Property(x => x.BanReason).HasMaxLength(500);
+        });
+
+        builder.Entity<AdminAuditLog>(a =>
+        {
+            a.Property(x => x.Action).HasConversion<string>().HasMaxLength(64);
+            a.Property(x => x.TargetType).HasConversion<string>().HasMaxLength(32);
+            a.Property(x => x.Reason).HasMaxLength(500);
+            a.Property(x => x.Details).HasColumnType("jsonb");
+            a.HasIndex(x => x.CreatedAt);
+            a.HasIndex(x => x.TargetId);
+            a.HasIndex(x => x.AdminId);
+        });
 
         builder.Entity<BoardBookmark>(bm =>
         {

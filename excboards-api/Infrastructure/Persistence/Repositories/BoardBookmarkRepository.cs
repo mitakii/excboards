@@ -1,6 +1,7 @@
 using Domain.Dto;
 using Domain.Entities;
 using Domain.Interfaces;
+using Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -42,8 +43,10 @@ public class BoardBookmarkRepository(AppDbContext context) : IBoardBookmarkRepos
 
     public async Task<CursorPage<BookmarkedBoardDto>> GetBookmarkedBoardsPagedAsync(Guid userId, TimeCursor? cursor, int pageSize)
     {
+        var banned = context.Users.ActivelyBanned(DateTime.UtcNow);
         var query = context.BoardBookmarks
             .Where(bm => bm.UserId == userId
+                         && !banned.Any(u => u.Id == bm.Board.UserId)
                          && (bm.Board.IsPublished
                              || bm.Board.UserId == userId
                              || bm.Board.Collaborators.Any(c => c.UserId == userId)));

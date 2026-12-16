@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { InfoIcon } from "lucide-react";
+import { InfoIcon, ShieldIcon } from "lucide-react";
 import { NotFound } from "@/components/NotFound";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage, isNotFoundError } from "@/lib/api";
@@ -41,10 +42,13 @@ function ViewBoardCanvas({ boardId }: { boardId: string }) {
   const myPermission = (collaborators.data ?? []).find(
     (c) => user && c.userId.toLowerCase() === user.userId.toLowerCase()
   )?.permission;
+  const hasBoardEditRights =
+    isOwner || myPermission === "Editor" || myPermission === "Admin";
+  // site admins can edit any board; flag it so they know they're acting as admin
+  const editingAsSiteAdmin = Boolean(user?.isAdmin) && !hasBoardEditRights;
   // Anonymous visitors and Viewer collaborators can't edit. A failed collaborator
   // lookup leaves non-owners read-only too; the server enforces this either way.
-  const cannotEdit =
-    !user || (!isOwner && myPermission !== "Editor" && myPermission !== "Admin");
+  const cannotEdit = !user || (!hasBoardEditRights && !user.isAdmin);
 
   useEffect(() => {
     if (board.data) addRecentBoard(board.data.id);
@@ -99,6 +103,17 @@ function ViewBoardCanvas({ boardId }: { boardId: string }) {
       realtimeEnabled={realtimeEnabled}
       renderTopRightUI={(isMobile) =>
         isMobile ? null : (
+          <div className="flex items-center gap-2">
+          {editingAsSiteAdmin && (
+            <Badge
+              variant="outline"
+              className="border-destructive/40 bg-background text-destructive"
+              title="You're editing this board with site-admin rights"
+            >
+              <ShieldIcon />
+              Admin
+            </Badge>
+          )}
           <Button
             variant="outline"
             size="lg"
@@ -109,6 +124,7 @@ function ViewBoardCanvas({ boardId }: { boardId: string }) {
             <InfoIcon />
             Overview
           </Button>
+          </div>
         )
       }
     >

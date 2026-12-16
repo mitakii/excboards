@@ -6,7 +6,7 @@ using Application.Likes;
 using Application.Interfaces;
 using Application.Storage;
 using Application.Tags;
-using Application.WorldBoards;
+using Application.Admin;
 using Application.WorldBoards;
 using BusinessLayer.DTO;
 using Domain.Interfaces;
@@ -100,6 +100,10 @@ public static class InfrastructureServiceCollectionExtensions
         builder.Services.AddScoped<IAuthService, AuthService>();
         
         builder.Services.AddScoped<IUserRepository, UserRepository>();
+        builder.Services.AddScoped<IUserAccessService, CachedUserAccessService>();
+        builder.Services.AddScoped<IAdminUserStore, AdminUserStore>();
+        builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+        builder.Services.AddHostedService<AdminSeeder>();
         builder.Services.Configure<GoogleAuthOptions>(builder.Configuration.GetSection("GoogleAuth"));
         return builder;
     } 
@@ -129,6 +133,8 @@ public static class InfrastructureServiceCollectionExtensions
         builder.Services.AddScoped<ILikeRepository, BoardLikeRepository>();
         builder.Services.AddScoped<IBoardBookmarkRepository, BoardBookmarkRepository>();
         builder.Services.AddScoped<ISitemapRepository, SitemapRepository>();
+        builder.Services.AddScoped<IAdminAuditRepository, AdminAuditRepository>();
+        builder.Services.AddScoped<IAdminBoardRepository, AdminBoardRepository>();
 
         return builder;
     }
@@ -146,6 +152,9 @@ public static class InfrastructureServiceCollectionExtensions
         builder.Services.AddScoped<LikeService>();
         builder.Services.Configure<SitemapOptions>(builder.Configuration.GetSection("Sitemap"));
         builder.Services.AddScoped<SitemapService>();
+        builder.Services.AddScoped<IAdminAuditor, AdminAuditor>();
+        builder.Services.AddScoped<AdminService>();
+        builder.Services.AddScoped<AdminBoardService>();
         // SitemapService needs the clock for the running month's World board
         builder.Services.TryAddSingleton(TimeProvider.System);
 
