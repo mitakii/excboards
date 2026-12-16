@@ -106,6 +106,12 @@ public class TokenService : ITokenService
             return RefreshOutcome.Fail(RefreshTokenFailure.Expired);
         }
 
+        if (existing.User.IsActivelyBanned(DateTime.UtcNow))
+        {
+            await RevokeRefreshTokensForUserAsync(existing.UserId);
+            return RefreshOutcome.Fail(RefreshTokenFailure.Banned);
+        }
+
         existing.IsUsed = true;
         existing.UsedAt = DateTime.UtcNow;
 

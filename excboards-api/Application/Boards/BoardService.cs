@@ -4,6 +4,7 @@ using Application.Interfaces;
 using Application.Storage;
 using Domain.Dto;
 using Domain.Entities;
+using Domain.Enums;
 using Domain.Exceptions;
 using Domain.Interfaces;
 using ErrorOr;
@@ -15,9 +16,12 @@ public class BoardService(IBoardRepository boardRepository,
     IPermissionService permissionService,
     IBoardAccessCache accessCache,
     ITagRepository tagRepository,
-    UploadLimitsOptions uploadLimits)
+    UploadLimitsOptions uploadLimits,
+    IAdminAuditor auditor)
 {
     private static readonly TimeSpan UploadUrlExpiry = TimeSpan.FromMinutes(5);
+    // autosave fires every few seconds; one audit entry per admin+board per window is enough
+    private static readonly TimeSpan SceneAuditWindow = TimeSpan.FromMinutes(30);
 
     public async Task<ErrorOr<Guid>> CreateAsync(Guid userId, string name, string description, List<string>? tags, Stream stream)
     {
@@ -155,6 +159,10 @@ public class BoardService(IBoardRepository boardRepository,
         board.Updated = DateTime.UtcNow;
         await boardRepository.UpdateAsync(board);
 
+        if (await permissionService.IsEditViaAdminOverrideAsync(userId, boardId))
+            await auditor.LogThrottledAsync(userId, AdminAction.EditBoardScene, AuditTargetType.Board,
+                boardId, SceneAuditWindow);
+
         return board.BoardHash;
     }
 
@@ -172,6 +180,9 @@ public class BoardService(IBoardRepository boardRepository,
 
         await boardRepository.UpdateAsync(board);
         await accessCache.InvalidateBoardAsync(boardId);
+
+        if (await permissionService.IsEditViaAdminOverrideAsync(userId, boardId))
+            await auditor.LogAsync(userId, AdminAction.PublishBoard, AuditTargetType.Board, boardId);
         return Result.Updated;
     }
     
@@ -212,6 +223,10 @@ public class BoardService(IBoardRepository boardRepository,
         {
             return Error.Conflict("Board.DuplicateName", $"You already have a board named \"{newName}\".");
         }
+
+        if (await permissionService.IsEditViaAdminOverrideAsync(userId, boardId))
+            await auditor.LogAsync(userId, AdminAction.EditBoardOverview, AuditTargetType.Board, boardId,
+                details: new { dto.Name, dto.Description, dto.Tags });
 
         return Result.Updated;
     }

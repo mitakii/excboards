@@ -22,6 +22,49 @@ namespace Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.Entities.AdminAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("TargetId");
+
+                    b.ToTable("AdminAuditLogs");
+                });
+
             modelBuilder.Entity("Domain.Entities.BoardBookmark", b =>
                 {
                     b.Property<Guid>("Id")
@@ -44,7 +87,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "BoardId")
                         .IsUnique();
 
-                    b.ToTable("BoardBookmarks", (string)null);
+                    b.ToTable("BoardBookmarks");
                 });
 
             modelBuilder.Entity("Domain.Entities.BoardCollaborator", b =>
@@ -72,7 +115,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("BoardId", "UserId")
                         .IsUnique();
 
-                    b.ToTable("BoardCollaborators", (string)null);
+                    b.ToTable("BoardCollaborators");
                 });
 
             modelBuilder.Entity("Domain.Entities.BoardLike", b =>
@@ -97,7 +140,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "BoardId")
                         .IsUnique();
 
-                    b.ToTable("BoardLikes", (string)null);
+                    b.ToTable("BoardLikes");
                 });
 
             modelBuilder.Entity("Domain.Entities.BoardThumbnail", b =>
@@ -120,7 +163,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("BoardId", "Position")
                         .IsUnique();
 
-                    b.ToTable("BoardThumbnails", (string)null);
+                    b.ToTable("BoardThumbnails");
                 });
 
             modelBuilder.Entity("Domain.Entities.Tag", b =>
@@ -139,7 +182,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Tags", (string)null);
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("Domain.Entities.UserBoard", b =>
@@ -189,7 +232,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "NormalizedName")
                         .IsUnique();
 
-                    b.ToTable("UserBoards", (string)null);
+                    b.ToTable("UserBoards");
                 });
 
             modelBuilder.Entity("Domain.Entities.UserProject", b =>
@@ -224,7 +267,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserProjects", (string)null);
+                    b.ToTable("UserProjects");
                 });
 
             modelBuilder.Entity("Domain.Entities.WorldBoard", b =>
@@ -250,7 +293,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAt")
                         .IsUnique();
 
-                    b.ToTable("WorldBoards", (string)null);
+                    b.ToTable("WorldBoards");
                 });
 
             modelBuilder.Entity("Infrastructure.Identity.RefreshToken", b =>
@@ -284,7 +327,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId", "SessionId");
 
-                    b.ToTable("RefreshTokens", (string)null);
+                    b.ToTable("RefreshTokens");
                 });
 
             modelBuilder.Entity("Infrastructure.Identity.User", b =>
@@ -295,6 +338,19 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
+
+                    b.Property<string>("BanReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("BannedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("BannedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("BannedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -504,7 +560,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserBoardId");
 
-                    b.ToTable("TagUserBoard", (string)null);
+                    b.ToTable("TagUserBoard");
                 });
 
             modelBuilder.Entity("UserBoardUserProject", b =>
@@ -519,7 +575,7 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserProjectId");
 
-                    b.ToTable("UserBoardUserProject", (string)null);
+                    b.ToTable("UserBoardUserProject");
                 });
 
             modelBuilder.Entity("Domain.Entities.BoardBookmark", b =>

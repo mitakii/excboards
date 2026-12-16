@@ -12,7 +12,8 @@ public class BoardCollaboratorService(
     IBoardCollaboratorRepository collaboratorRepository,
     IPermissionService permissionService,
     IBoardAccessCache accessCache,
-    IUserService userService)
+    IUserService userService,
+    IAdminAuditor auditor)
 {
     public async Task<ErrorOr<Updated>> AddAsync
         (Guid requestingUserId, Guid boardId, Guid targetUserId, PermissionLevel permission)
@@ -42,6 +43,7 @@ public class BoardCollaboratorService(
             CreatedAt = DateTime.UtcNow,
         });
         await accessCache.InvalidateBoardAsync(boardId);
+        await AuditIfAdminOverrideAsync(requestingUserId, boardId, AdminAction.AddCollaborator, targetUserId, permission);
 
         return Result.Updated;
     }
@@ -60,6 +62,7 @@ public class BoardCollaboratorService(
         collaborator.Permission = permission;
         await collaboratorRepository.UpdateAsync(collaborator);
         await accessCache.InvalidateBoardAsync(boardId);
+        await AuditIfAdminOverrideAsync(requestingUserId, boardId, AdminAction.UpdateCollaborator, targetUserId, permission);
         return Result.Updated;
     }
 
@@ -75,9 +78,19 @@ public class BoardCollaboratorService(
 
         await collaboratorRepository.RemoveAsync(collaborator);
         await accessCache.InvalidateBoardAsync(boardId);
+        await AuditIfAdminOverrideAsync(requestingUserId, boardId, AdminAction.RemoveCollaborator, targetUserId, null);
         return Result.Deleted;
     }
     
+    // logs when a site admin with no edit rights of their own on this board changes its collaborators
+    private async Task AuditIfAdminOverrideAsync(Guid requestingUserId, Guid boardId, AdminAction action,
+        Guid targetUserId, PermissionLevel? permission)
+    {
+        if (await permissionService.IsEditViaAdminOverrideAsync(requestingUserId, boardId))
+            await auditor.LogAsync(requestingUserId, action, AuditTargetType.Board, boardId,
+                details: new { userId = targetUserId, permission = permission?.ToString() });
+    }
+
     private async Task<Error?> AuthorizeAdminAsync(Guid requestingUserId, Guid boardId)
     {
         var board = await boardRepository.GetByIdAsync(boardId);

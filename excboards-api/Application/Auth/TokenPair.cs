@@ -8,6 +8,7 @@ public enum RefreshTokenFailure
     Reused,
     Expired,
     JustRotated,
+    Banned,
 }
 
 public sealed class RefreshOutcome

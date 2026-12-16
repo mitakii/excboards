@@ -1,4 +1,5 @@
 using System.Text;
+using Application.Interfaces;
 using Application.Storage;
 using excboards_api.Extensions;
 using excboards_api.Hubs;
@@ -59,10 +60,20 @@ builder.Services.AddAuthentication(options =>
                 context.Token = token;
             return Task.CompletedTask;
         },
+        // reject still-valid access tokens of banned users (cached, ~10s to apply after a ban)
+        OnTokenValidated = async context =>
+        {
+            if (context.Principal?.TryGetUserId() is not { } userId)
+                return;
+            var userAccess = context.HttpContext.RequestServices.GetRequiredService<IUserAccessService>();
+            var access = await userAccess.GetAsync(userId);
+            if (!access.Exists || access.IsBanned)
+                context.Fail("User is banned or no longer exists.");
+        },
     };
 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddExcboardsAuthorization();
 builder.Services.AddExcboardsRateLimiting();
 
 var signalR = builder.Services.AddSignalR();

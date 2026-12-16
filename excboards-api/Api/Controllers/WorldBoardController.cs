@@ -1,3 +1,4 @@
+using Application.Auth;
 using Application.Dto;
 using Application.Storage;
 using Application.WorldBoards;
@@ -24,8 +25,7 @@ public class WorldBoardController(
 {
     private const int MaxPageSize = 50;
 
-    // No role is issued yet, so these stay closed until an admin role exists.
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = Policies.SiteAdmin)]
     [HttpPost("create")]
     public async Task<IActionResult> Create(IFormFile scene)
     {
@@ -39,7 +39,7 @@ public class WorldBoardController(
         return Created($"/api/worldboard/{result.Value}", result.Value);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = Policies.SiteAdmin)]
     [HttpDelete("{boardId:guid}")]
     public async Task<IActionResult> Delete(Guid boardId)
     {

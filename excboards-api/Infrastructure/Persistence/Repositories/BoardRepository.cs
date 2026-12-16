@@ -4,6 +4,7 @@ using Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
 using Domain.Interfaces;
+using Infrastructure.Identity;
 using Infrastructure.Persistence.Projections;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -73,8 +74,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public Task<CursorPage<BoardSummaryDto>> GetLatestPagedAsync(Guid? userId, TimeCursor? cursor, int pageSize)
     {
-        var q = context.UserBoards
-            .AsNoTracking()
+        var q = VisibleBoards()
             .Where(ub => ub.IsPublished ||
                          userId == ub.UserId ||
                          ub.Collaborators.Any(c => c.UserId == userId));
@@ -92,8 +92,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public Task<CursorPage<BoardSummaryDto>> GetAllByUserIdPagedAsync(Guid requestedUserId, Guid? currentUserId, TimeCursor? cursor, int pageSize)
     {
-        var q = context.UserBoards
-            .AsNoTracking()
+        var q = VisibleBoards()
             .Where(ub => ub.UserId == requestedUserId &&
                          (ub.IsPublished ||
                           currentUserId == ub.UserId ||
@@ -104,8 +103,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public Task<CursorPage<BoardSummaryDto>> SearchAsync(Guid? currentUserId, string query, TimeCursor? cursor, int pageSize)
     {
-        var q = context.UserBoards
-            .AsNoTracking()
+        var q = VisibleBoards()
             .Where(ub => (
                 EF.Functions.ILike(ub.Name, $"%{query}%") ||
                 EF.Functions.ILike(ub.Description, $"%{query}%")) &&
@@ -118,8 +116,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public Task<CursorPage<BoardSummaryDto>> SearchByTagsAsync(Guid? currentUserId, List<Guid> tagIds, TimeCursor? cursor, int pageSize)
     {
-        var q = context.UserBoards
-            .AsNoTracking()
+        var q = VisibleBoards()
             .Where(ub => ub.Tags.Count(t => tagIds.Contains(t.Id)) == tagIds.Count &&
                          (ub.IsPublished || 
                           currentUserId == ub.UserId || 
@@ -130,8 +127,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public async Task<CursorPage<BoardSummaryDto>> GetContributedPagedAsync(Guid userId, Guid? viewerId, TimeCursor? cursor, int pageSize)
     {
-        var q = context.UserBoards
-            .AsNoTracking()
+        var q = VisibleBoards()
             .Where(ub => ub.UserId != userId &&
                          ub.Collaborators.Any(c => c.UserId == userId && c.Permission != PermissionLevel.Viewer) &&
                          (ub.IsPublished ||
@@ -156,9 +152,11 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public async Task<CursorPage<BoardSummaryDto>> GetLikedPagedAsync(Guid userId, Guid? viewerId, TimeCursor? cursor, int pageSize)
     {
+        var banned = BannedUsers();
         var q = context.BoardLikes
             .AsNoTracking()
             .Where(l => l.UserId == userId &&
+                        !banned.Any(u => u.Id == l.Board.UserId) &&
                         (l.Board.IsPublished ||
                          viewerId == l.Board.UserId ||
                          l.Board.Collaborators.Any(c => c.UserId == viewerId)));
@@ -236,19 +234,32 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public Task<UserBoardStatsDto?> GetUserBoardStatsAsync(Guid userId)
     {
+        var banned = BannedUsers();
+        var boards = VisibleBoards();
         return context.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => new UserBoardStatsDto
             {
-                PublicBoards = context.UserBoards.Count(b => b.UserId == userId && b.IsPublished),
-                LikesReceived = context.BoardLikes.Count(l => l.Board.UserId == userId && l.Board.IsPublished),
-                ContributedBoards = context.UserBoards.Count(b =>
+                PublicBoards = boards.Count(b => b.UserId == userId && b.IsPublished),
+                LikesReceived = context.BoardLikes.Count(l => l.Board.UserId == userId && l.Board.IsPublished && !banned.Any(u => u.Id == userId)),
+                ContributedBoards = boards.Count(b =>
                     b.UserId != userId &&
                     b.IsPublished &&
                     b.Collaborators.Any(c => c.UserId == userId && c.Permission != PermissionLevel.Viewer)),
             })
             .FirstOrDefaultAsync();
+    }
+
+    private IQueryable<User> BannedUsers() => context.Users.ActivelyBanned(DateTime.UtcNow);
+
+    // boards of actively banned owners are hidden from every listing (admins use AdminBoardRepository)
+    private IQueryable<UserBoard> VisibleBoards()
+    {
+        var banned = BannedUsers();
+        return context.UserBoards
+            .AsNoTracking()
+            .Where(ub => !banned.Any(u => u.Id == ub.UserId));
     }
 
     public Task<bool> ExistsByNameAsync(Guid userId, string name)
