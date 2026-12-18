@@ -44,7 +44,9 @@ export function SearchPage() {
       seen.add(key);
       return true;
     });
-  const totalCount = Math.max(data?.pages[0]?.envelope.totalCount ?? 0, results.length);
+  // user search still sends a total; board and tag search don't
+  const serverTotal = data?.pages[0]?.envelope.totalCount;
+  const totalCount = serverTotal == null ? undefined : Math.max(serverTotal, results.length);
   const boardResults = mode !== "user" ? (results as BoardSearchResult[]) : [];
   const modeLabel = SEARCH_MODE_LABEL[parsed.mode];
   const heading =

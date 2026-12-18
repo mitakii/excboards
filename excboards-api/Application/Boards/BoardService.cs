@@ -8,6 +8,7 @@ using Domain.Enums;
 using Domain.Exceptions;
 using Domain.Interfaces;
 using ErrorOr;
+using Microsoft.Extensions.Caching.Hybrid;
 
 namespace Application.Boards;
 
@@ -17,11 +18,20 @@ public class BoardService(IBoardRepository boardRepository,
     IBoardAccessCache accessCache,
     ITagRepository tagRepository,
     UploadLimitsOptions uploadLimits,
-    IAdminAuditor auditor)
+    IAdminAuditor auditor,
+    HybridCache cache)
 {
     private static readonly TimeSpan UploadUrlExpiry = TimeSpan.FromMinutes(5);
     // autosave fires every few seconds; one audit entry per admin+board per window is enough
     private static readonly TimeSpan SceneAuditWindow = TimeSpan.FromMinutes(30);
+    
+    private static readonly TimeSpan LatestFeedTtl = TimeSpan.FromSeconds(5);
+    private static readonly HybridCacheEntryOptions LatestFeedEntryOptions = new()
+    {
+        Expiration = LatestFeedTtl,
+        LocalCacheExpiration = LatestFeedTtl,
+        Flags = HybridCacheEntryFlags.DisableDistributedCache,
+    };
 
     public async Task<ErrorOr<Guid>> CreateAsync(Guid userId, string name, string description, List<string>? tags, Stream stream)
     {
@@ -106,7 +116,7 @@ public class BoardService(IBoardRepository boardRepository,
         var tagIds = await tagRepository.GetTagsIdsByNameAsync(names);
         
         if (tagIds.Count < names.Count)
-            return new CursorPage<BoardSummaryDto> { Data = [], Total = 0 };
+            return new CursorPage<BoardSummaryDto> { Data = [] };
 
         return await boardRepository.SearchByTagsAsync(userId, tagIds, cursor, pageSize);
     }
@@ -125,6 +135,15 @@ public class BoardService(IBoardRepository boardRepository,
 
     public async Task<ErrorOr<CursorPage<BoardSummaryDto>>> GetLatestBoardsAsync(Guid? userId, TimeCursor? cursor, int pageSize)
     {
+        if (userId is null && cursor is null)
+        {
+            return await cache.GetOrCreateAsync(
+                $"boards:latest:anon:{pageSize}",
+                (boardRepository, pageSize),
+                static async (state, _) => await state.boardRepository.GetLatestPagedAsync(null, null, state.pageSize),
+                LatestFeedEntryOptions);
+        }
+
         return await boardRepository.GetLatestPagedAsync(userId, cursor, pageSize);
     }
 

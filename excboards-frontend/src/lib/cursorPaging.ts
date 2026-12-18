@@ -14,7 +14,7 @@ export const cursorPageParams = {
 export function flattenCursorPages<T>(
   data: InfiniteData<CursorEnvelope<T>> | undefined,
   keyOf: (item: T) => string
-): { items: T[]; total: number } {
+): { items: T[]; total: number | undefined } {
   const seen = new Set<string>();
   const items: T[] = [];
   for (const page of data?.pages ?? []) {
@@ -25,7 +25,7 @@ export function flattenCursorPages<T>(
       items.push(item);
     }
   }
-  // Only the first page carries the total.
-  const total = data?.pages[0]?.totalCount ?? items.length;
-  return { items, total: Math.max(total, items.length) };
+  // Only the first page carries the total, and board lists don't send one (no COUNT on the server).
+  const total = data?.pages[0]?.totalCount;
+  return { items, total: total == null ? undefined : Math.max(total, items.length) };
 }

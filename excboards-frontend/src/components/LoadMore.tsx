@@ -7,7 +7,8 @@ import { Spinner } from "@/components/ui/spinner";
 interface LoadMoreProps {
   /** Items currently rendered. */
   shown: number;
-  total: number;
+  /** Omitted when the list has no total (board lists); the footer then shows only the count shown. */
+  total?: number;
   hasMore: boolean;
   loading: boolean;
   onLoadMore: () => void;
@@ -54,7 +55,7 @@ export function LoadMore({
             className="pt-2 text-center text-xs text-muted-foreground"
             aria-live="polite"
           >
-            That's all {total}.
+            {total === undefined ? "That's all." : `That's all ${total}.`}
           </p>
         )}
       </div>
@@ -67,7 +68,7 @@ export function LoadMore({
       className="flex flex-col items-center gap-2 pt-2 sm:flex-row sm:justify-between"
     >
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        Showing {shown} of {total}
+        {total === undefined ? `Showing ${shown}` : `Showing ${shown} of ${total}`}
       </p>
       {capped && viewAll ? (
         <Button asChild variant="ghost" size="sm">

@@ -38,7 +38,7 @@ k8s/                  Kubernetes manifests (kustomize) — see "Deployment"
    ```
 
 2. **Configure the backend** — create `Api/appsettings.Development.json` and `Workers/appsettings.Development.json` (both gitignored). `appsettings.json` lists every key; the ones you must fill in:
-   - `ConnectionStrings:DefaultConnection` — e.g. `Host=localhost;Port=5432;Database=excboards_dev;Username=excboards;Password=devpassword`
+   - `ConnectionStrings:DefaultConnection` — e.g. `Host=localhost;Port=5432;Database=excboards_dev;Username=excboards;Password=devpassword;Max Auto Prepare=20`
    - `S3` — `ServiceURL: http://localhost:9000`, the RustFS keys from the compose file, a `BucketName`, `AutoCreateBucket: true`
    - `Redis` — `localhost:6379,abortConnect=false` (optional; without it the API runs single-instance)
    - `JwtOptions` — `Issuer`, `Audience` and a long random `SigningKey`
