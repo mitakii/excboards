@@ -1,0 +1,56 @@
+# Isolated copy of the stack for load testing. Shares only the cluster hardware and Traefik
+# with prod: own namespace, own JWT key, own Redis, own MinIO (instead of R2), and its own
+# database on the dev Postgres machine. No frontend (load tests hit the API directly).
+#
+# One-time setup:
+#   1. On the dev Postgres machine (see secret.example.yaml for pg_hba / max_connections):
+#        CREATE ROLE excb_lt LOGIN PASSWORD '...';
+#        CREATE DATABASE excboards_loadtest OWNER excb_lt;
+#   2. Check 192.168.100.249 (MinIO's MetalLB IP, see minio.yaml) is free.
+#   3. kubectl create namespace excboards-loadtest
+#      cp secret.example.yaml secret.yaml   # gitignored; fill in
+#      kubectl apply -f secret.yaml
+#
+# Deploy / redeploy:
+#   kubectl apply -k deploy/loadtest
+#   kubectl -n excboards-loadtest delete job excboards-migrate --ignore-not-found
+#   kubectl apply -k deploy/loadtest/migrations
+#   kubectl -n excboards-loadtest wait --for=condition=complete --timeout=5m job/excboards-migrate
+#
+# Load generator machine (LAN, not a k8s node) -- /etc/hosts:
+#   192.168.100.240  api.lt.home.arpa
+# Traefik serves its self-signed default cert, so skip TLS verification in the tool.
+#
+# Teardown:  kubectl delete namespace excboards-loadtest   (then DROP DATABASE on the dev box)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: excboards-loadtest
+
+resources:
+  - ../../k8s/
+  - minio.yaml
+
+patches:
+  - path: config-patch.yaml
+  # No frontend: its image has the prod API URL baked in, and load tests hit the API directly
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: excboards-frontend
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: excboards-frontend
+  - target:
+      kind: Ingress
+      name: excboards
+    path: ingress-patch.yaml
+
+# Base images are :latest. To test a specific build, pin both to the SHA prod runs:
+#   cd deploy/loadtest && kustomize edit set image \
+#     excboards-api=ghcr.io/mitakii/excboards-api:<sha> \
+#     excboards-workers=ghcr.io/mitakii/excboards-workers:<sha>

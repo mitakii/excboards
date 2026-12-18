@@ -74,7 +74,7 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddExcboardsAuthorization();
-builder.Services.AddExcboardsRateLimiting();
+builder.Services.AddExcboardsRateLimiting(builder.Configuration);
 
 var signalR = builder.Services.AddSignalR();
 // Backplane reuses the multiplexer AddRedis() registered (only when Redis is configured)

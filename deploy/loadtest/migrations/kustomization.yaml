@@ -1,0 +1,7 @@
+# Same migrations Job as prod, run against the loadtest secret's connection string.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: excboards-loadtest
+
+resources:
+  - ../../../k8s/migrations
