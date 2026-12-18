@@ -5,8 +5,15 @@ export const PROFILE = __ENV.PROFILE || 'smoke';
 export const ELEMENTS = parseInt(__ENV.ELEMENTS || '50', 10); // elements per seeded scene
 
 // Self-signed Traefik default cert on the loadtest ingress
+// RESOLVE=api.lt.home.arpa=192.168.100.240 maps the hostname without an /etc/hosts entry
+const RESOLVE = __ENV.RESOLVE ? Object.fromEntries([__ENV.RESOLVE.split('=')]) : undefined;
+
 export const baseOptions = {
   insecureSkipTLSVerify: true,
+  // k6 empties each VU's cookie jar before every iteration by default. Auth lives in cookies and
+  // editors log in once per VU, so keep the jar (the login scenario clears its own).
+  noCookiesReset: true,
+  ...(RESOLVE ? { hosts: RESOLVE } : {}),
   // keep summary trend columns useful for latency work
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };

@@ -14,7 +14,7 @@ data:
   # Empty disables Google login
   GoogleAuth__ClientId: ""
 
-  # MinIO instead of R2 (endpoint + keys in excboards-secrets)
+  # RustFS (rustfs.yaml) instead of R2 (endpoint + keys in excboards-secrets)
   S3__BucketName: excboards-loadtest
   S3__AutoCreateBucket: "true"
 

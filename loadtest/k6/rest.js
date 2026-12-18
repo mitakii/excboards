@@ -1,7 +1,7 @@
 // REST load test for the excboards API. Three scenarios run side by side:
 //   browse  - anonymous visitors: latest feed + paging, board pages, scenes, thumbnails, search
 //   editors - logged-in seed users editing their boards: debounced scene saves, file uploads
-//             through presigned URLs (MinIO), likes/bookmarks, profile pages
+//             through presigned URLs (RustFS), likes/bookmarks, profile pages
 //   login   - steady trickle of logins (PBKDF2-bound, measured separately)
 //
 //   PROFILE=smoke|load|stress k6 run loadtest/k6/rest.js
@@ -107,7 +107,8 @@ export function browse() {
     }
   });
 
-  const boards = (page && page.data) || [];
+  // paged responses are {result, nextCursor, totalCount} (CursorPage ToResponse)
+  const boards = (page && page.result) || [];
   if (boards.length > 0) {
     http.post(
       `${BASE_URL}/api/thumbnail/batch`,
@@ -193,8 +194,10 @@ function uploadFile(boardId) {
     );
     if (!check(res, { 'uploadUrl 200': (r) => r.status === 200 })) return;
 
+    // the endpoint returns the presigned URL as plain text (tolerate a JSON string too)
+    const url = String(res.body).trim().replace(/^"|"$/g, '');
     // Content-Type and Content-Length are signed, so the body must be exactly UPLOAD_BYTES
-    const put = http.put(res.json(), 'x'.repeat(UPLOAD_BYTES), {
+    const put = http.put(url, 'x'.repeat(UPLOAD_BYTES), {
       headers: { 'Content-Type': 'image/png' },
       tags: { name: 'PUT presigned upload', kind: 'storage' },
     });
@@ -206,7 +209,7 @@ function social() {
   group('like + bookmark', () => {
     const res = http.get(`${BASE_URL}/api/boards/latest?pageSize=10`, read('GET /api/boards/latest'));
     if (res.status !== 200) return;
-    const other = (res.json().data || []).find((b) => b.ownerId !== me.userId);
+    const other = (res.json().result || []).find((b) => b.ownerId !== me.userId);
     if (!other) return;
 
     const call = (method, path, name) =>
