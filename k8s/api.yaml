@@ -5,7 +5,8 @@ metadata:
   labels:
     app.kubernetes.io/name: excboards-api
 spec:
-  replicas: 2
+  # No replicas here: the HorizontalPodAutoscaler below owns the count (2-4). A fixed value
+  # would reset it on every kubectl apply, even mid-load.
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -70,12 +71,14 @@ spec:
             preStop:
               sleep:
                 seconds: 5
+          # Load test 2026-12-18: ~0.5 core at 200 req/s, up to ~3 cores and ~500Mi per pod at the
+          # ceiling (512Mi was hit). The CPU request is also the HPA's 100% mark, so keep it realistic.
           resources:
             requests:
-              cpu: 100m
-              memory: 192Mi
+              cpu: 500m
+              memory: 384Mi
             limits:
-              memory: 512Mi
+              memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -116,3 +119,36 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: excboards-api
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: excboards-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: excboards-api
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70 # of the 500m request, i.e. ~350m per pod
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+    # Scaling down drops that pod's SignalR connections (clients reconnect), so go slowly
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120

@@ -51,7 +51,6 @@ public class BoardBookmarkRepository(AppDbContext context) : IBoardBookmarkRepos
                              || bm.Board.UserId == userId
                              || bm.Board.Collaborators.Any(c => c.UserId == userId)));
 
-        int? total = cursor is null ? await query.CountAsync() : null;
 
         if (cursor is { } c)
             query = query.Where(bm => EF.Functions.LessThan(
@@ -79,7 +78,7 @@ public class BoardBookmarkRepository(AppDbContext context) : IBoardBookmarkRepos
             } })
             .ToListAsync();
 
-        var page = CursorPaging.Build(rows, pageSize, total,
+        var page = CursorPaging.Build(rows, pageSize, null,
             r => new TimeCursor(r.Dto.BookmarkedAt, r.Id).ToString());
         return new CursorPage<BookmarkedBoardDto>
         {

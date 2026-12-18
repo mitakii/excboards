@@ -23,6 +23,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(builder);
 
+        // trigram matching for board search (ILIKE '%term%' on Name/Description)
+        builder.HasPostgresExtension("pg_trgm");
+
         builder.Entity<User>(u =>
         {
             u.Property(x => x.BanReason).HasMaxLength(500);
@@ -84,6 +87,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => x.UserId);
             b.HasIndex(x => new { x.IsPublished, x.Updated });
             b.HasIndex(x => new { x.UserId, x.NormalizedName }).IsUnique();
+            b.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+            b.HasIndex(x => x.Description).HasMethod("gin").HasOperators("gin_trgm_ops");
 
             b.Property(x => x.Name).HasMaxLength(200);
             b.Property(x => x.Description).HasMaxLength(1000);

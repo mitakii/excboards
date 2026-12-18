@@ -257,6 +257,6 @@ secret.yaml
 # Load tests
 loadtest/seed/*.csv
 loadtest/**/results/
-loadtest/nbomber/reports/
+loadtest/nbomber/reports*/
 loadtest/nbomber/bin/
 loadtest/nbomber/obj/

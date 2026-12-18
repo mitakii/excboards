@@ -61,8 +61,69 @@ const PROFILES = {
   },
 };
 
+// Capacity search: every editor held for the whole run while anonymous browsing climbs in
+// plateaus (30 s ramp + 2 min hold each). loadtest/k6/analyze.py splits the results by plateau.
+export const MAX_STEPS = [100, 250, 500, 800, 1200, 1800, 2500];
+const maxBrowseStages = MAX_STEPS.flatMap((t) => [
+  { duration: '30s', target: t },
+  { duration: '2m', target: t },
+]);
+const MAX_DURATION_S = MAX_STEPS.length * 150;
+PROFILES.max = {
+  browse: {
+    executor: 'ramping-arrival-rate', startRate: 20, timeUnit: '1s',
+    preAllocatedVUs: 500, maxVUs: 5000, stages: maxBrowseStages,
+  },
+  editors: {
+    executor: 'ramping-vus', startVUs: 0,
+    stages: [{ duration: '2m', target: EDITOR_POOL }, { duration: `${MAX_DURATION_S - 120}s`, target: EDITOR_POOL }],
+    gracefulRampDown: '10s',
+  },
+  login: {
+    executor: 'constant-arrival-rate', rate: 2, timeUnit: '1s', duration: `${MAX_DURATION_S}s`,
+    preAllocatedVUs: 10, maxVUs: 200,
+  },
+};
+
+// Capacity steps: editors and anonymous browsing grow together (same mix as PROFILE=load:
+// 10 browse iterations/s per 100 editors), 30 s ramp + 90 s hold per step.
+// Analyze with: python3 -I loadtest/k6/analyze.py results/capacity.html --steps <CAP_STEPS> --step-seconds 120
+export const CAP_STEPS = (__ENV.CAP_STEPS || '100,200,300,400,500,600,700,800,900')
+  .split(',').map((n) => Math.min(parseInt(n, 10), EDITOR_POOL));
+const CAP_BROWSE_PER_EDITOR = parseFloat(__ENV.CAP_BROWSE_PER_EDITOR || '0.1');
+// CAP_BROWSE: optional comma list of browse iterations/s per step (overrides CAP_BROWSE_PER_EDITOR);
+// a shorter CAP_STEPS list repeats its last value, so CAP_STEPS=900 CAP_BROWSE=100,200,300 holds 900 editors.
+const CAP_BROWSE = __ENV.CAP_BROWSE ? __ENV.CAP_BROWSE.split(',').map(Number) : null;
+const CAP_LEN = Math.max(CAP_STEPS.length, CAP_BROWSE ? CAP_BROWSE.length : 0);
+const capAt = (list, i) => list[Math.min(i, list.length - 1)];
+const capStages = (value) => Array.from({ length: CAP_LEN }, (_, i) => i).flatMap((i) => [
+  { duration: '30s', target: Math.round(value(capAt(CAP_STEPS, i), i)) },
+  { duration: '90s', target: Math.round(value(capAt(CAP_STEPS, i), i)) },
+]);
+const CAP_DURATION_S = CAP_LEN * 120;
+PROFILES.capacity = {
+  browse: {
+    executor: 'ramping-arrival-rate', startRate: 1, timeUnit: '1s',
+    preAllocatedVUs: 100, maxVUs: 5000, stages: capStages((e, i) => (CAP_BROWSE ? capAt(CAP_BROWSE, i) : Math.max(1, e * CAP_BROWSE_PER_EDITOR))),
+  },
+  editors: { executor: 'ramping-vus', startVUs: 0, stages: capStages((e) => e), gracefulRampDown: '10s' },
+  login: {
+    executor: 'constant-arrival-rate', rate: 1, timeUnit: '1s', duration: `${CAP_DURATION_S}s`,
+    preAllocatedVUs: 10, maxVUs: 200,
+  },
+};
+
 const profile = PROFILES[PROFILE];
-if (!profile) throw new Error(`Unknown PROFILE "${PROFILE}" (smoke | load | stress)`);
+if (!profile) throw new Error(`Unknown PROFILE "${PROFILE}" (smoke | load | stress | max | capacity)`);
+
+const SLO_THRESHOLDS = {
+  http_req_failed: ['rate<0.01'],
+  checks: ['rate>0.99'],
+  'http_req_duration{kind:read}': ['p(95)<500'],
+  'http_req_duration{kind:save}': ['p(95)<1000'],
+  'http_req_duration{kind:auth}': ['p(95)<1500'],
+  'http_req_duration{kind:storage}': ['p(95)<2000'],
+};
 
 export const options = {
   ...baseOptions,
@@ -71,14 +132,13 @@ export const options = {
     editors: { ...profile.editors, exec: 'editors' },
     login: { ...profile.login, exec: 'loginOnly' },
   },
-  thresholds: {
-    http_req_failed: ['rate<0.01'],
-    checks: ['rate>0.99'],
-    'http_req_duration{kind:read}': ['p(95)<500'],
-    'http_req_duration{kind:save}': ['p(95)<1000'],
-    'http_req_duration{kind:auth}': ['p(95)<1500'],
-    'http_req_duration{kind:storage}': ['p(95)<2000'],
-  },
+  thresholds: PROFILE === 'max' || PROFILE === 'capacity'
+    ? {
+        ...SLO_THRESHOLDS,
+        // the max run is meant to break the SLOs; only stop once the API is clearly falling over
+        http_req_failed: [{ threshold: 'rate<0.2', abortOnFail: true, delayAbortEval: '1m' }],
+      }
+    : SLO_THRESHOLDS,
 };
 
 const rand = (n) => Math.floor(Math.random() * n);

@@ -20,8 +20,18 @@ internal sealed class FakeBoardRepository : IBoardRepository
     public Task UpdateAsync(UserBoard board) => throw new NotImplementedException();
     public Task<UserBoard?> GetByIdAsync(Guid id) => throw new NotImplementedException();
     public Task<BoardSummaryDto?> GetSummaryByIdAsync(Guid id, Guid? viewerId) => throw new NotImplementedException();
-    public Task<CursorPage<BoardSummaryDto>> GetLatestPagedAsync(Guid? userId, TimeCursor? cursor, int pageSize) =>
-        throw new NotImplementedException();
+    public List<(Guid? UserId, TimeCursor? Cursor, int PageSize)> LatestCalls { get; } = [];
+
+    public Task<CursorPage<BoardSummaryDto>> GetLatestPagedAsync(Guid? userId, TimeCursor? cursor, int pageSize)
+    {
+        LatestCalls.Add((userId, cursor, pageSize));
+        var page = new CursorPage<BoardSummaryDto>
+        {
+            Data = [new BoardSummaryDto { Id = Guid.NewGuid(), Name = $"board {LatestCalls.Count}" }],
+            Total = LatestCalls.Count,
+        };
+        return Task.FromResult(page);
+    }
 
     public Task<List<UserBoard>> GetAllByUserIdAsync(Guid userId) => throw new NotImplementedException();
 

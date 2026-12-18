@@ -134,7 +134,6 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
                           viewerId == ub.UserId ||
                           ub.Collaborators.Any(c => c.UserId == viewerId)));
 
-        int? total = cursor is null ? await q.CountAsync() : null;
         
         if (cursor is { } c)
             q = q.Where(ub => EF.Functions.LessThan(
@@ -147,7 +146,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
             .Select(BoardProjections.Summary(viewerId))
             .ToListAsync();
 
-        return CursorPaging.Build(rows, pageSize, total, b => new TimeCursor(b.Updated, b.Id).ToString());
+        return CursorPaging.Build(rows, pageSize, null, b => new TimeCursor(b.Updated, b.Id).ToString());
     }
 
     public async Task<CursorPage<BoardSummaryDto>> GetLikedPagedAsync(Guid userId, Guid? viewerId, TimeCursor? cursor, int pageSize)
@@ -161,7 +160,6 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
                          viewerId == l.Board.UserId ||
                          l.Board.Collaborators.Any(c => c.UserId == viewerId)));
 
-        int? total = cursor is null ? await q.CountAsync() : null;
 
         if (cursor is { } c)
             q = q.Where(l => EF.Functions.LessThan(
@@ -181,7 +179,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
             .Select(BoardProjections.Summary(viewerId))
             .ToDictionaryAsync(b => b.Id);
 
-        var page = CursorPaging.Build(likes, pageSize, total, l => new TimeCursor(l.CreatedAt, l.Id).ToString());
+        var page = CursorPaging.Build(likes, pageSize, null, l => new TimeCursor(l.CreatedAt, l.Id).ToString());
         return new CursorPage<BoardSummaryDto>
         {
             Data = page.Data.Where(l => summaries.ContainsKey(l.BoardId)).Select(l => summaries[l.BoardId]).ToList(),
@@ -193,7 +191,6 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
     private async Task<CursorPage<BoardSummaryDto>> NewestCreatedFirstAsync(
         IQueryable<UserBoard> q, Guid? viewerId, TimeCursor? cursor, int pageSize)
     {
-        int? total = cursor is null ? await q.CountAsync() : null;
 
         if (cursor is { } c)
             q = q.Where(ub => EF.Functions.LessThan(
@@ -209,14 +206,13 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
         return CursorPaging.Build(
             rows, 
             pageSize, 
-            total, 
+            null, 
             b => new TimeCursor(b.Created, b.Id).ToString());
     }
 
     private async Task<CursorPage<BoardSummaryDto>> OldestCreatedFirstAsync(
         IQueryable<UserBoard> q, Guid? viewerId, TimeCursor? cursor, int pageSize)
     {
-        int? total = cursor is null ? await q.CountAsync() : null;
 
         if (cursor is { } c)
             q = q.Where(ub => EF.Functions.GreaterThan(
@@ -229,7 +225,7 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
             .Select(BoardProjections.Summary(viewerId))
             .ToListAsync();
 
-        return CursorPaging.Build(rows, pageSize, total, b => new TimeCursor(b.Created, b.Id).ToString());
+        return CursorPaging.Build(rows, pageSize, null, b => new TimeCursor(b.Created, b.Id).ToString());
     }
 
     public Task<UserBoardStatsDto?> GetUserBoardStatsAsync(Guid userId)
