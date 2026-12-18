@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using RedisRateLimiting;
 using StackExchange.Redis;
 
@@ -13,11 +14,24 @@ public static class RateLimitPolicies
     public const string Register = "register";
 }
 
+/// <summary>Permits per user (or per IP when anonymous) per one-minute window. Config section "RateLimits".</summary>
+public sealed class RateLimitOptions
+{
+    public const string SectionName = "RateLimits";
+
+    public int SceneSave { get; set; } = 60;
+    public int UploadUrl { get; set; } = 30;
+    public int Login { get; set; } = 20;
+    public int Register { get; set; } = 20;
+}
+
 public static class RateLimitingExtensions
 {
     // In-memory, per API replica. Fine at a single replica; needs a shared store if scaled out.
-    public static IServiceCollection AddExcboardsRateLimiting(this IServiceCollection services)
+    public static IServiceCollection AddExcboardsRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<RateLimitOptions>(configuration.GetSection(RateLimitOptions.SectionName));
+
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -29,16 +43,19 @@ public static class RateLimitingExtensions
             };
             
             options.AddPolicy(RateLimitPolicies.SceneSave, context =>
-                PerUserFixedWindow(context, permitLimit: 60, RateLimitPolicies.SceneSave));
+                PerUserFixedWindow(context, Limits(context).SceneSave, RateLimitPolicies.SceneSave));
             options.AddPolicy(RateLimitPolicies.UploadUrl, context =>
-                PerUserFixedWindow(context, permitLimit: 30,  RateLimitPolicies.UploadUrl));
+                PerUserFixedWindow(context, Limits(context).UploadUrl, RateLimitPolicies.UploadUrl));
             options.AddPolicy(RateLimitPolicies.Login, context =>
-                PerUserFixedWindow(context, permitLimit: 20, RateLimitPolicies.Login));
+                PerUserFixedWindow(context, Limits(context).Login, RateLimitPolicies.Login));
             options.AddPolicy(RateLimitPolicies.Register, context =>
-                PerUserFixedWindow(context, permitLimit: 20,  RateLimitPolicies.Register));
+                PerUserFixedWindow(context, Limits(context).Register, RateLimitPolicies.Register));
         });
         return services;
     }
+
+    private static RateLimitOptions Limits(HttpContext context) =>
+        context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
 
     private static RateLimitPartition<string> PerUserFixedWindow(HttpContext context, int permitLimit, string policy)
     {

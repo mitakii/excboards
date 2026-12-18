@@ -1,0 +1,24 @@
+# Overrides the prod values in the base excboards-config ConfigMap.
+# home.arpa is reserved for home networks, so nothing here can collide with mitakiilab.com cookies.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: excboards-config
+data:
+  JwtOptions__Issuer: https://api.lt.home.arpa
+  JwtOptions__Audience: https://app.lt.home.arpa
+  JwtOptions__CookieDomain: .lt.home.arpa
+  Cors__AllowedOrigins__0: https://app.lt.home.arpa
+  Sitemap__SiteUrl: https://app.lt.home.arpa
+
+  # Empty disables Google login
+  GoogleAuth__ClientId: ""
+
+  # MinIO instead of R2 (endpoint + keys in excboards-secrets)
+  S3__BucketName: excboards-loadtest
+  S3__AutoCreateBucket: "true"
+
+  # All VUs share the load generator's IP, and login/register are limited per IP (20/min).
+  # Scene-save / upload-url limits are per user, so they stay at prod values.
+  RateLimits__Login: "100000"
+  RateLimits__Register: "100000"

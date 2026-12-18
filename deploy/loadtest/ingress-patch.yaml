@@ -1,0 +1,20 @@
+# API host only. No tls.secretName: with router.tls=true Traefik falls back to its built-in
+# self-signed cert, which is enough for HTTPS (auth + sticky cookies are Secure).
+- op: replace
+  path: /spec/tls
+  value:
+    - hosts:
+        - api.lt.home.arpa
+- op: replace
+  path: /spec/rules
+  value:
+    - host: api.lt.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: excboards-api
+                port:
+                  name: http
