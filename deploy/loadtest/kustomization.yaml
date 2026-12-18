@@ -1,12 +1,12 @@
 # Isolated copy of the stack for load testing. Shares only the cluster hardware and Traefik
-# with prod: own namespace, own JWT key, own Redis, own MinIO (instead of R2), and its own
+# with prod: own namespace, own JWT key, own Redis, own RustFS S3 storage (instead of R2), and its own
 # database on the dev Postgres machine. No frontend (load tests hit the API directly).
 #
 # One-time setup:
 #   1. On the dev Postgres machine (see secret.example.yaml for pg_hba / max_connections):
 #        CREATE ROLE excb_lt LOGIN PASSWORD '...';
 #        CREATE DATABASE excboards_loadtest OWNER excb_lt;
-#   2. Check 192.168.100.249 (MinIO's MetalLB IP, see minio.yaml) is free.
+#   2. Check 192.168.100.249 (RustFS's MetalLB IP, see rustfs.yaml) is free.
 #   3. kubectl create namespace excboards-loadtest
 #      cp secret.example.yaml secret.yaml   # gitignored; fill in
 #      kubectl apply -f secret.yaml
@@ -28,7 +28,7 @@ namespace: excboards-loadtest
 
 resources:
   - ../../k8s/
-  - minio.yaml
+  - rustfs.yaml
 
 patches:
   - path: config-patch.yaml
@@ -50,7 +50,14 @@ patches:
       name: excboards
     path: ingress-patch.yaml
 
-# Base images are :latest. To test a specific build, pin both to the SHA prod runs:
-#   cd deploy/loadtest && kustomize edit set image \
-#     excboards-api=ghcr.io/mitakii/excboards-api:<sha> \
-#     excboards-workers=ghcr.io/mitakii/excboards-workers:<sha>
+# CI only pushes :<commit-sha> tags (the base's :latest is rewritten at deploy time and does not
+# exist in ghcr), so the overlay must pin a real SHA. Use a commit that CI has built: one on
+# master. List them with: gh run list -w deploy.yml -b master
+# Keep deploy/loadtest/migrations/kustomization.yaml on the same SHA.
+images:
+  # matched by full name: the base has already rewritten excboards-api to it
+  - name: ghcr.io/mitakii/excboards-api
+    newTag: 09e9e446d2a920e483d416c91f34d2b6d22f0115
+  # matched by full name: the base has already rewritten excboards-workers to it
+  - name: ghcr.io/mitakii/excboards-workers
+    newTag: 09e9e446d2a920e483d416c91f34d2b6d22f0115

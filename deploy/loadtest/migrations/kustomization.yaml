@@ -5,3 +5,9 @@ namespace: excboards-loadtest
 
 resources:
   - ../../../k8s/migrations
+
+# Same SHA as ../kustomization.yaml (CI publishes no :latest tag)
+images:
+  # matched by full name: the base has already rewritten excboards-migrations to it
+  - name: ghcr.io/mitakii/excboards-migrations
+    newTag: 09e9e446d2a920e483d416c91f34d2b6d22f0115

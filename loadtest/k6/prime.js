@@ -29,7 +29,8 @@ export const options = {
     prime: {
       executor: 'shared-iterations',
       vus: parseInt(__ENV.VUS || '20', 10),
-      iterations: users.length,
+      // PRIME_LIMIT=15 primes only the first 15 users (handy while login is still 20/min per IP)
+      iterations: Math.min(users.length, parseInt(__ENV.PRIME_LIMIT || String(users.length), 10)),
       maxDuration: '30m',
     },
   },

@@ -53,7 +53,7 @@ Things to keep in mind:
 - Editors back off on 429: scene saves stay limited to 60/min per user, as in prod.
 - Every login runs 100k PBKDF2 iterations. The `login` scenario measures that cost on its own;
   editors log in once per VU.
-- Presigned uploads go straight to MinIO (`kind:storage`), so they measure MinIO, not the API.
+- Presigned uploads go straight to RustFS (`kind:storage`), so they measure storage, not the API.
 
 ## NBomber (SignalR)
 
