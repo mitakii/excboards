@@ -54,6 +54,28 @@ public class BoardsController
     }
     
     [Authorize]
+    [HttpPatch("{boardId:guid}/realtime")]
+    public async Task<IActionResult> SetRealtime(Guid boardId, [FromBody] SetRealtimeRequest request)
+    {
+        var result = await boardService.SetRealtimeAsync(User.GetUserId(), boardId, request.Enabled);
+        if (result.IsError)
+            return result.ToProblem(this);
+
+        // open clients refetch the board and connect/disconnect per the new gate
+        try
+        {
+            await hubContext.Clients.Group(boardId.ToString())
+                .SendAsync("RealtimeChanged", request.Enabled);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Realtime toggled but notify failed for board {boardId}", boardId);
+        }
+
+        return Ok();
+    }
+
+    [Authorize]
     [HttpPatch("{boardId:guid}")]
     public async Task<IActionResult> UpdateBoard(Guid boardId, [FromBody] BoardUpdateRequest request)
     {

@@ -10,4 +10,4 @@ resources:
 images:
   # matched by full name: the base has already rewritten excboards-migrations to it
   - name: ghcr.io/mitakii/excboards-migrations
-    newTag: 74bb7173c9a4d21935dc81bbb91f07d70187efa8
+    newTag: 27bde5ff7ce1d0fe534dc244d7ae0a80b09817eb

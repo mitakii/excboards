@@ -16,6 +16,7 @@ using Infrastructure.Identity.Repositories;
 using Infrastructure.Identity.Services;
 using Infrastructure.Persistence;
 using Infrastructure.Persistence.Repositories;
+using Infrastructure.Presence;
 using Infrastructure.Security;
 using Infrastructure.Storage;
 using Infrastructure.Storage.Repositories;
@@ -72,6 +73,11 @@ public static class InfrastructureServiceCollectionExtensions
                     options.InstanceName = "excboards:";
                 }
             );
+            builder.Services.AddSingleton<IPresenceStore, RedisPresenceStore>();
+        }
+        else
+        {
+            builder.Services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
         }
         
         return builder;

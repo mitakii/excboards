@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { InfoIcon, ShieldIcon } from "lucide-react";
 import { NotFound } from "@/components/NotFound";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,10 @@ function ViewBoardCanvas({ boardId }: { boardId: string }) {
   const { data: user, isLoading: statusLoading } = useStatus();
   const owner = useUserById(board.data?.ownerId);
 
-  const realtimeEnabled = (collaborators.data?.length ?? 0) > 0;
+  const queryClient = useQueryClient();
+  // Boards with collaborators always sync live; solo boards only when opted in.
+  const realtimeEnabled =
+    (collaborators.data?.length ?? 0) > 0 || Boolean(board.data?.realtimeEnabled);
 
   const [overviewOpen, setOverviewOpen] = useState(false);
 
@@ -101,6 +105,9 @@ function ViewBoardCanvas({ boardId }: { boardId: string }) {
       cannotEdit={cannotEdit}
       viewModeEnabled={cannotEdit}
       realtimeEnabled={realtimeEnabled}
+      onRealtimeChanged={() =>
+        queryClient.invalidateQueries({ queryKey: ["boards", boardId], exact: true })
+      }
       renderTopRightUI={(isMobile) =>
         isMobile ? null : (
           <div className="flex items-center gap-2">

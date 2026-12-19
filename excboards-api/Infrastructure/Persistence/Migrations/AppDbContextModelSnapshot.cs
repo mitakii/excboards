@@ -218,6 +218,9 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("RealtimeEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("Updated")
                         .HasColumnType("timestamp with time zone");
 

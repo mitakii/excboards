@@ -7,6 +7,7 @@ public class BoardSummaryDto
     public string Name { get; set; }
     public string? Description { get; set; }
     public bool IsPublished { get; set; }
+    public bool RealtimeEnabled { get; set; }
     public DateTime Created { get; set; }
     public DateTime Updated { get; set; }
     public int LikesCount { get; set; }

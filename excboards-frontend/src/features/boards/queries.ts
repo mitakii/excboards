@@ -154,6 +154,30 @@ export function usePublishBoard() {
   });
 }
 
+export function useSetBoardRealtime(boardId: string) {
+  const queryClient = useQueryClient();
+  // exact: a prefix match would also refetch the board's scene and collaborators
+  const boardKey = { queryKey: ["boards", boardId], exact: true };
+  return useMutation({
+    mutationFn: (enabled: boolean) => boardsApi.setBoardRealtime(boardId, enabled),
+    onMutate: async (enabled) => {
+      await queryClient.cancelQueries(boardKey);
+      const previous = queryClient.getQueryData<boardsApi.Board>(["boards", boardId]);
+      if (previous)
+        queryClient.setQueryData<boardsApi.Board>(["boards", boardId], {
+          ...previous,
+          realtimeEnabled: enabled,
+        });
+      return { previous };
+    },
+    onError: (_err, _enabled, context) => {
+      if (context?.previous)
+        queryClient.setQueryData(["boards", boardId], context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries(boardKey),
+  });
+}
+
 export function useDeleteBoard() {
   const queryClient = useQueryClient();
   return useMutation({

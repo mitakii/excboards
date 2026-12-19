@@ -57,7 +57,7 @@ patches:
 images:
   # matched by full name: the base has already rewritten excboards-api to it
   - name: ghcr.io/mitakii/excboards-api
-    newTag: 74bb7173c9a4d21935dc81bbb91f07d70187efa8
+    newTag: 27bde5ff7ce1d0fe534dc244d7ae0a80b09817eb
   # matched by full name: the base has already rewritten excboards-workers to it
   - name: ghcr.io/mitakii/excboards-workers
-    newTag: 74bb7173c9a4d21935dc81bbb91f07d70187efa8
+    newTag: 27bde5ff7ce1d0fe534dc244d7ae0a80b09817eb
