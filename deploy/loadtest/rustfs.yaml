@@ -56,12 +56,15 @@ spec:
             tcpSocket:
               port: s3
             periodSeconds: 20
+          # 1Gi was OOM-killed under full load (2026-12-18: ~2,400 req/s + 1,000 SignalR), which
+          # made every scene read/save time out and invalidated the run. Storage must never be
+          # the limit in a test of the API.
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
+              cpu: 500m
               memory: 1Gi
+            limits:
+              memory: 4Gi
           securityContext:
             allowPrivilegeEscalation: false
           volumeMounts:

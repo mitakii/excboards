@@ -23,6 +23,8 @@ export interface Board {
   name: string;
   description: string | null;
   isPublished: boolean;
+  /** Opt-in live sync for boards without collaborators (always on with collaborators). */
+  realtimeEnabled: boolean;
   created: string;
   updated: string;
   likesCount: number;
@@ -97,6 +99,10 @@ export async function deleteBoard(id: string) {
 
 export async function publishBoard(id: string) {
   await api.patch(`/api/boards/publish/${id}`);
+}
+
+export async function setBoardRealtime(id: string, enabled: boolean) {
+  await api.patch(`/api/boards/${id}/realtime`, { enabled });
 }
 
 export interface BoardThumbnail {

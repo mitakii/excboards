@@ -5,6 +5,7 @@ public class UserBoard
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public bool IsPublished { get; set; }
+    public bool RealtimeEnabled { get; set; }
     public DateTime Created { get; set; }
     public DateTime Updated { get; set; }
     public DateTime? DeletedAt { get; set; }

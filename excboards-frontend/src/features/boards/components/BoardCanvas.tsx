@@ -7,7 +7,7 @@ import {
   type JSX,
   type ReactNode,
 } from "react";
-import { TriangleAlertIcon, XIcon } from "lucide-react";
+import { EyeIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -24,11 +24,15 @@ import type {
   ExcalidrawInitialDataState,
   AppState,
   BinaryFiles,
+  Collaborator,
+  SocketId,
 } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
 import "@excalidraw/excalidraw/index.css";
 import { useTheme } from "@/components/theme-provider";
+import { Badge } from "@/components/ui/badge";
+import { useStatus } from "@/features/auth/queries";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
 import {
   getBoardScene,
@@ -43,7 +47,7 @@ import {
 } from "../fileSync";
 import { useSaveScene } from "../queries";
 import { formatMB, MAX_SCENE_BYTES, UploadLimitError } from "../uploadLimits";
-import { useCanvasHub } from "../useCanvasHub";
+import { useCanvasHub, type PresenceHandlers } from "../useCanvasHub";
 import { ElementTweens } from "../elementTweens";
 import {
   appStateFromView,
@@ -82,6 +86,33 @@ function notifySceneTooLarge() {
   );
 }
 
+/**
+ * One entry per user: a user's tabs collapse into the connection that moved its
+ * pointer most recently, and the current user's own other tabs are dropped.
+ * Keyed by user id, so the cursor keeps its identity when they switch tabs.
+ */
+function visibleCollaborators(
+  byConnection: Map<SocketId, Collaborator>,
+  lastActive: Map<SocketId, number>,
+  currentUserId: string | undefined
+) {
+  const best = new Map<string, { collaborator: Collaborator; at: number }>();
+  for (const [socketId, collaborator] of byConnection) {
+    const userId = (collaborator.id ?? socketId).toLowerCase();
+    if (userId === currentUserId) continue;
+    const at = lastActive.get(socketId) ?? 0;
+    const prev = best.get(userId);
+    if (!prev || at > prev.at) best.set(userId, { collaborator, at });
+  }
+
+  const visible = new Map<SocketId, Collaborator>();
+  for (const [userId, { collaborator }] of best) {
+    const key = userId as SocketId;
+    visible.set(key, { ...collaborator, socketId: key });
+  }
+  return visible;
+}
+
 interface SceneSnapshot {
   elements: readonly OrderedExcalidrawElement[];
   appState: AppState;
@@ -113,6 +144,8 @@ interface BoardCanvasProps {
   /** Local edits are allowed but never saved or broadcast. */
   cannotEdit: boolean;
   realtimeEnabled: boolean;
+  /** The board's realtime opt-in changed server-side (hub event). */
+  onRealtimeChanged?: (enabled: boolean) => void;
   viewModeEnabled?: boolean;
   renderTopRightUI?: (isMobile: boolean) => JSX.Element | null;
   /** Canonical path for "copy link to this view" (stable even if the current URL isn't). */
@@ -134,6 +167,7 @@ export function BoardCanvas({
   sceneData,
   cannotEdit,
   realtimeEnabled,
+  onRealtimeChanged,
   viewModeEnabled,
   renderTopRightUI,
   boardPath,
@@ -413,11 +447,103 @@ export function BoardCanvas({
     [boardId, apiBase, queryClient, scheduleSave, forgetFailedFileIds]
   );
 
-  const { broadcastElements } = useCanvasHub(
+  // Remote users on this board, rendered by Excalidraw as cursors, selection
+  // outlines and the avatar stack. Keyed by SignalR connection id (one per tab);
+  // collapsed to one entry per user before it reaches Excalidraw.
+  const collaboratorsRef = useRef(new Map<SocketId, Collaborator>());
+  // When each connection last moved its pointer, to pick a user's active tab.
+  const lastActiveRef = useRef(new Map<SocketId, number>());
+  const [anonymousViewers, setAnonymousViewers] = useState(0);
+  const { data: currentUser } = useStatus();
+  const currentUserIdRef = useRef<string | undefined>(undefined);
+  currentUserIdRef.current = currentUser?.userId.toLowerCase();
+
+  const pushCollaborators = useCallback(() => {
+    // Excalidraw only re-renders collaborators on a new Map identity.
+    excalidrawApiRef.current?.updateScene({
+      collaborators: visibleCollaborators(
+        collaboratorsRef.current,
+        lastActiveRef.current,
+        currentUserIdRef.current
+      ),
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, []);
+
+  const presence: PresenceHandlers = {
+    onSnapshot: (snapshot) => {
+      const next = new Map<SocketId, Collaborator>();
+      for (const { connectionId, user } of snapshot.users) {
+        const socketId = connectionId as SocketId;
+        // keep a known pointer so a reconnect doesn't blink cursors away
+        const prev = collaboratorsRef.current.get(socketId);
+        next.set(socketId, {
+          ...prev,
+          id: user.userId,
+          socketId,
+          username: user.username,
+          avatarUrl: user.avatarUrl || undefined,
+        });
+      }
+      collaboratorsRef.current = next;
+      for (const socketId of lastActiveRef.current.keys())
+        if (!next.has(socketId)) lastActiveRef.current.delete(socketId);
+      setAnonymousViewers(snapshot.anonymousCount);
+      pushCollaborators();
+    },
+    onUserJoined: (connectionId, user) => {
+      const socketId = connectionId as SocketId;
+      collaboratorsRef.current.set(socketId, {
+        ...collaboratorsRef.current.get(socketId),
+        id: user.userId,
+        socketId,
+        username: user.username,
+        avatarUrl: user.avatarUrl || undefined,
+      });
+      pushCollaborators();
+    },
+    onUserLeft: (connectionId) => {
+      lastActiveRef.current.delete(connectionId as SocketId);
+      if (collaboratorsRef.current.delete(connectionId as SocketId))
+        pushCollaborators();
+    },
+    onPointerUpdated: (connectionId, pointer) => {
+      const socketId = connectionId as SocketId;
+      const existing = collaboratorsRef.current.get(socketId);
+      // A pointer can race ahead of UserJoined; wait for the roster entry.
+      if (!existing) return;
+      lastActiveRef.current.set(socketId, Date.now());
+      collaboratorsRef.current.set(socketId, {
+        ...existing,
+        pointer: { x: pointer.x, y: pointer.y, tool: pointer.tool },
+        button: pointer.button,
+        selectedElementIds: Object.fromEntries(
+          pointer.selectedElementIds.map((id) => [id, true as const])
+        ),
+      });
+      pushCollaborators();
+    },
+    onViewerCount: setAnonymousViewers,
+    onRealtimeChanged,
+  };
+
+  // Drop stale cursors when live sync turns off. Done in the effect body, not a
+  // cleanup: on unmount Excalidraw may already be torn down.
+  useEffect(() => {
+    if (realtimeEnabled || collaboratorsRef.current.size === 0) return;
+    collaboratorsRef.current = new Map();
+    lastActiveRef.current = new Map();
+    setAnonymousViewers(0);
+    pushCollaborators();
+  }, [realtimeEnabled, pushCollaborators]);
+
+  const { broadcastElements, broadcastPointer } = useCanvasHub(
     boardId,
     onElementsUpdated,
     onSceneSaved,
-    realtimeEnabled
+    presence,
+    realtimeEnabled,
+    Boolean(currentUser)
   );
 
   // called on every excalidraw change(text/displacement of element etc.)
@@ -586,6 +712,15 @@ export function BoardCanvas({
         viewModeEnabled={viewModeEnabled}
         renderTopRightUI={(isMobile) => (
           <div className="flex items-center gap-2">
+            {!isMobile && anonymousViewers > 0 && (
+              <Badge
+                variant="outline"
+                className="h-9 gap-1.5 px-3 text-sm"
+                title="Signed-out visitors watching this board"
+              >
+                <EyeIcon className="size-4" />+{anonymousViewers}
+              </Badge>
+            )}
             {!isMobile && (
               <CopyViewLinkButton path={boardPath} getView={getCurrentView} />
             )}
@@ -594,6 +729,8 @@ export function BoardCanvas({
         )}
         excalidrawAPI={(excalidrawApi) => {
           excalidrawApiRef.current = excalidrawApi;
+          // A roster that arrived before the API was ready.
+          if (collaboratorsRef.current.size > 0) pushCollaborators();
 
           const initialElements = sceneData.elements ?? [];
           for (const el of initialElements) {
@@ -629,6 +766,17 @@ export function BoardCanvas({
           else navigate(url.pathname + url.search);
         }}
         onChange={handleChange}
+        isCollaborating={realtimeEnabled}
+        onPointerUpdate={({ pointer, button }) => {
+          const selected = latestSceneRef.current?.appState.selectedElementIds;
+          broadcastPointer({
+            x: pointer.x,
+            y: pointer.y,
+            tool: pointer.tool,
+            button,
+            selectedElementIds: selected ? Object.keys(selected) : [],
+          });
+        }}
       />
     </div>
   );

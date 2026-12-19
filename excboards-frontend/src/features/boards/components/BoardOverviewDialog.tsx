@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useStatus } from "@/features/auth/queries";
@@ -42,6 +43,7 @@ import {
   useBoardCollaborators,
   usePublishBoard,
   useRemoveCollaborator,
+  useSetBoardRealtime,
   useUpdateBoard,
   useDeleteBoard,
   useUpdateCollaborator,
@@ -113,6 +115,7 @@ function BoardOverviewContent({
   const collaboratorsQuery = useBoardCollaborators(boardId);
   const updateBoard = useUpdateBoard();
   const publishBoard = usePublishBoard();
+  const setRealtime = useSetBoardRealtime(boardId);
   const removeCollaborator = useRemoveCollaborator(boardId);
   const updateCollaborator = useUpdateCollaborator(boardId);
   const deleteBoard = useDeleteBoard();
@@ -458,9 +461,41 @@ function BoardOverviewContent({
               <Spinner />
             </div>
           ) : collaborators.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No collaborators yet.
-            </p>
+            <>
+              <p className="text-xs text-muted-foreground">
+                No collaborators yet.
+              </p>
+              {/* With collaborators realtime is always on, so the opt-in only matters here */}
+              {canEdit && !collaboratorsQuery.isError && (
+                <div className="flex items-center justify-between gap-4 rounded-md border px-3 py-2">
+                  <div className="space-y-0.5">
+                    <label
+                      htmlFor="board-realtime-sync"
+                      className="text-sm font-medium"
+                    >
+                      Realtime sync
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Live cursors and edits for everyone viewing this board.
+                      Always on once it has collaborators.
+                    </p>
+                  </div>
+                  <Switch
+                    id="board-realtime-sync"
+                    checked={data.realtimeEnabled}
+                    disabled={setRealtime.isPending}
+                    onCheckedChange={(enabled) =>
+                      setRealtime.mutate(enabled, {
+                        onError: (err) =>
+                          toast.error(
+                            getErrorMessage(err, "Couldn't change realtime sync.")
+                          ),
+                      })
+                    }
+                  />
+                </div>
+              )}
+            </>
           ) : (
             <ScrollArea className="max-h-48">
               <div className="space-y-1 pr-3">

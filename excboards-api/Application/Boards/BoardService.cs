@@ -205,6 +205,29 @@ public class BoardService(IBoardRepository boardRepository,
         return Result.Updated;
     }
     
+    public async Task<ErrorOr<Updated>> SetRealtimeAsync(Guid userId, Guid boardId, bool enabled)
+    {
+        var board = await boardRepository.GetByIdAsync(boardId);
+        if (board == null)
+            return Error.NotFound("Board.NotFound", "Board not found");
+
+        var permission = await permissionService.SafeCheckEditPermissionAsync(userId, board.Id);
+        if (permission.IsError)
+            return permission.Errors;
+
+        if (board.RealtimeEnabled == enabled)
+            return Result.Updated;
+
+        // not access-related, so no accessCache invalidation
+        board.RealtimeEnabled = enabled;
+        await boardRepository.UpdateAsync(board);
+
+        if (await permissionService.IsEditViaAdminOverrideAsync(userId, boardId))
+            await auditor.LogAsync(userId, AdminAction.EditBoardOverview, AuditTargetType.Board, boardId,
+                details: new { RealtimeEnabled = enabled });
+        return Result.Updated;
+    }
+
     public async Task<ErrorOr<Updated>> UpdateBoardAsync(Guid userId, Guid boardId, UserBoardUpdateDto dto)
     {
         var board = await boardRepository.GetByIdAsync(boardId);
