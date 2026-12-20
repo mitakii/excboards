@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<BoardLike> BoardLikes => Set<BoardLike>();
     public DbSet<BoardBookmark>  BoardBookmarks => Set<BoardBookmark>();
     public DbSet<AdminAuditLog> AdminAuditLogs => Set<AdminAuditLog>();
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -58,6 +59,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.BoardId);
         });
 
+        builder.Entity<UserFollow>(f =>
+        {
+            f.HasIndex(x => new { x.FollowerId, x.FolloweeId }).IsUnique();
+            
+            f.HasIndex(x => new { x.FolloweeId, x.CreatedAt });
+            f.ToTable(t => t.HasCheckConstraint("CK_UserFollows_NoSelfFollow", "\"FollowerId\" <> \"FolloweeId\""));
+
+            f.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.FollowerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            f.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.FolloweeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<WorldBoard>(wb =>
         {
             wb.HasIndex(x =>  x.CreatedAt).IsUnique();
@@ -86,6 +104,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasIndex(x => x.UserId);
             b.HasIndex(x => new { x.IsPublished, x.Updated });
+            b.HasIndex(x => new { x.UserId, x.PublishedAt });
             b.HasIndex(x => new { x.UserId, x.NormalizedName }).IsUnique();
             b.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
             b.HasIndex(x => x.Description).HasMethod("gin").HasOperators("gin_trgm_ops");

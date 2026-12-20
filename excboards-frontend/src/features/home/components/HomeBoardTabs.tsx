@@ -4,12 +4,13 @@ import {
   HistoryIcon,
   LayoutGridIcon,
   SquareChevronDown,
+  UsersIcon,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AuthUser } from "@/features/auth/api";
 import { profilePath } from "@/lib/routes";
 import { BookmarkedBoardsSection } from "./BookmarkedBoardsSection";
-import { LatestBoardsSection } from "./LatestBoardsSection";
+import { FollowingBoardsSection, LatestBoardsSection } from "./LatestBoardsSection";
 import { RecentlyViewedSection } from "./RecentlyViewedSection";
 import { YourBoardsSection } from "./YourBoardsSection";
 
@@ -23,6 +24,10 @@ export function HomeBoardTabs({ user }: { user: AuthUser }) {
         <TabsTrigger value="latest">
           <SquareChevronDown />
           Latest
+        </TabsTrigger>
+        <TabsTrigger value="following">
+          <UsersIcon />
+          Following
         </TabsTrigger>
         <TabsTrigger value="yours">
           <LayoutGridIcon />
@@ -39,6 +44,9 @@ export function HomeBoardTabs({ user }: { user: AuthUser }) {
       </TabsList>
       <TabsContent value="latest">
         <LatestBoardsSection />
+      </TabsContent>
+      <TabsContent value="following">
+        <FollowingBoardsSection />
       </TabsContent>
       <TabsContent value="yours">
         <YourBoardsSection user={user} />

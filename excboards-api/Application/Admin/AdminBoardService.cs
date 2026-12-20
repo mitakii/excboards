@@ -25,6 +25,8 @@ public class AdminBoardService(
 
         if (board.IsPublished != published)
         {
+            if (published)
+                board.PublishedAt = DateTime.UtcNow;
             board.IsPublished = published;
             await boards.SaveChangesAsync();
             await accessCache.InvalidateBoardAsync(boardId);

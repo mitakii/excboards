@@ -19,6 +19,7 @@ public interface IBoardRepository
     Task<CursorPage<BoardSummaryDto>> SearchByTagsAsync(Guid? currentUserId, List<Guid> tagIds, TimeCursor? cursor, int pageSize);
     Task<CursorPage<BoardSummaryDto>> GetContributedPagedAsync(Guid userId, Guid? viewerId, TimeCursor? cursor, int pageSize);
     Task<CursorPage<BoardSummaryDto>> GetLikedPagedAsync(Guid userId, Guid? viewerId, TimeCursor? cursor, int pageSize);
+    Task<CursorPage<BoardSummaryDto>> GetFollowingFeedPagedAsync(Guid userId, TimeCursor? cursor, int pageSize);
     Task<UserBoardStatsDto?> GetUserBoardStatsAsync(Guid userId);
     
     Task<List<UserBoard>> GetByTagsAsync(IEnumerable<Tag> tags);

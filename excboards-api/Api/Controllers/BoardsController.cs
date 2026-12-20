@@ -163,6 +163,21 @@ public class BoardsController
         return Ok(result.Value);
     }
 
+    [Authorize]
+    [HttpGet("following")]
+    public async Task<IActionResult> GetFollowingFeed([FromQuery] CursorRequest request)
+    {
+        if (!PageCursor.TryParseTime(request.Cursor, out var cursor))
+            return this.InvalidCursor();
+        var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
+
+        var result = await boardService.GetFollowingFeedAsync(User.GetUserId(), cursor, pageSize);
+        if (result.IsError)
+            return result.ToProblem(this);
+
+        return Ok(result.Value.ToResponse());
+    }
+
     [AllowAnonymous]
     [HttpGet("latest")]
     public async Task<IActionResult> GetLatestBoards([FromQuery] CursorRequest request)
