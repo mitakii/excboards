@@ -15,6 +15,7 @@ import {
   CaptureUpdateAction,
   Excalidraw,
   isElementLink,
+  MainMenu,
   hashElementsVersion,
   reconcileElements,
   serializeAsJSON,
@@ -67,6 +68,25 @@ const KEEPALIVE_BODY_BUDGET = 60 * 1024;
 
 // Hides "Open" (and Ctrl+O). Dropping a scene file is blocked separately, see blockSceneFileDrop.
 const NO_LOAD_SCENE_UI = { canvasActions: { loadScene: false } } as const;
+
+// Excalidraw's default main menu minus the "Excalidraw links" (socials) group.
+// The default items hide themselves when their action is disabled via UIOptions.
+function BoardMainMenu() {
+  return (
+    <MainMenu>
+      <MainMenu.DefaultItems.LoadScene />
+      <MainMenu.DefaultItems.SaveToActiveFile />
+      <MainMenu.DefaultItems.Export />
+      <MainMenu.DefaultItems.SaveAsImage />
+      <MainMenu.DefaultItems.SearchMenu />
+      <MainMenu.DefaultItems.Help />
+      <MainMenu.DefaultItems.ClearCanvas />
+      <MainMenu.Separator />
+      <MainMenu.DefaultItems.ToggleTheme />
+      <MainMenu.DefaultItems.ChangeCanvasBackground />
+    </MainMenu>
+  );
+}
 
 // Excalidraw loads a dropped .excalidraw/.json file as a whole-scene replace regardless of
 // UIOptions; stop non-image file drops before they reach it. Image drops still go through.
@@ -777,7 +797,9 @@ export function BoardCanvas({
             selectedElementIds: selected ? Object.keys(selected) : [],
           });
         }}
-      />
+      >
+        <BoardMainMenu />
+      </Excalidraw>
     </div>
   );
 }

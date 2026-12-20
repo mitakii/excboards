@@ -188,6 +188,28 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
         };
     }
 
+    public async Task<CursorPage<BoardSummaryDto>> GetFollowingFeedPagedAsync(Guid userId, TimeCursor? cursor, int pageSize)
+    {
+        var follows = context.UserFollows.Where(f => f.FollowerId == userId);
+        var q = VisibleBoards()
+            .Where(ub => ub.IsPublished &&
+                         ub.PublishedAt != null &&
+                         follows.Any(f => f.FolloweeId == ub.UserId));
+
+        if (cursor is { } c)
+            q = q.Where(ub => EF.Functions.LessThan(
+                ValueTuple.Create(ub.PublishedAt!.Value, ub.Id), ValueTuple.Create(c.At, c.Id)));
+
+        var rows = await q
+            .OrderByDescending(ub => ub.PublishedAt)
+            .ThenByDescending(ub => ub.Id)
+            .Take(pageSize + 1)
+            .Select(BoardProjections.Summary(userId))
+            .ToListAsync();
+
+        return CursorPaging.Build(rows, pageSize, null, b => new TimeCursor(b.PublishedAt!.Value, b.Id).ToString());
+    }
+
     private async Task<CursorPage<BoardSummaryDto>> NewestCreatedFirstAsync(
         IQueryable<UserBoard> q, Guid? viewerId, TimeCursor? cursor, int pageSize)
     {

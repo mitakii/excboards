@@ -2,6 +2,7 @@ using Application.Sitemap;
 using Application.Auth;
 using Application.Boards;
 using Application.Bookmarks;
+using Application.Follows;
 using Application.Likes;
 using Application.Interfaces;
 using Application.Storage;
@@ -138,6 +139,7 @@ public static class InfrastructureServiceCollectionExtensions
         builder.Services.AddScoped<IWorldBoardRepository, WorldBoardRepository>();
         builder.Services.AddScoped<ILikeRepository, BoardLikeRepository>();
         builder.Services.AddScoped<IBoardBookmarkRepository, BoardBookmarkRepository>();
+        builder.Services.AddScoped<IFollowRepository, UserFollowRepository>();
         builder.Services.AddScoped<ISitemapRepository, SitemapRepository>();
         builder.Services.AddScoped<IAdminAuditRepository, AdminAuditRepository>();
         builder.Services.AddScoped<IAdminBoardRepository, AdminBoardRepository>();
@@ -156,6 +158,7 @@ public static class InfrastructureServiceCollectionExtensions
         builder.Services.AddScoped<WorldBoardService>();
         builder.Services.AddScoped<BookmarkService>();
         builder.Services.AddScoped<LikeService>();
+        builder.Services.AddScoped<FollowService>();
         builder.Services.Configure<SitemapOptions>(builder.Configuration.GetSection("Sitemap"));
         builder.Services.AddScoped<SitemapService>();
         builder.Services.AddScoped<IAdminAuditor, AdminAuditor>();

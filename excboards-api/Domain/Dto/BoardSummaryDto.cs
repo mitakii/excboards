@@ -10,6 +10,7 @@ public class BoardSummaryDto
     public bool RealtimeEnabled { get; set; }
     public DateTime Created { get; set; }
     public DateTime Updated { get; set; }
+    public DateTime? PublishedAt { get; set; }
     public int LikesCount { get; set; }
     // null when the viewer is anonymous
     public bool? IsLiked { get; set; }

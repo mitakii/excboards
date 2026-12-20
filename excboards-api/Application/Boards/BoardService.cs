@@ -195,6 +195,8 @@ public class BoardService(IBoardRepository boardRepository,
         if (permission.IsError)
             return permission.Errors;
 
+        if (!board.IsPublished)
+            board.PublishedAt = DateTime.UtcNow;
         board.IsPublished = true;
 
         await boardRepository.UpdateAsync(board);
@@ -342,6 +344,11 @@ public class BoardService(IBoardRepository boardRepository,
     public async Task<ErrorOr<CursorPage<BoardSummaryDto>>> GetLikedBoardsAsync(Guid userId, Guid? viewerId, TimeCursor? cursor, int pageSize)
     {
         return await boardRepository.GetLikedPagedAsync(userId, viewerId, cursor, pageSize);
+    }
+
+    public async Task<ErrorOr<CursorPage<BoardSummaryDto>>> GetFollowingFeedAsync(Guid userId, TimeCursor? cursor, int pageSize)
+    {
+        return await boardRepository.GetFollowingFeedPagedAsync(userId, cursor, pageSize);
     }
 
     public async Task<ErrorOr<UserBoardStatsDto>> GetUserStatsAsync(Guid userId)

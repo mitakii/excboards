@@ -50,6 +50,9 @@ internal sealed class FakeBoardRepository : IBoardRepository
     public Task<CursorPage<BoardSummaryDto>> GetLikedPagedAsync(Guid userId, Guid? viewerId, TimeCursor? cursor,
         int pageSize) => throw new NotImplementedException();
 
+    public Task<CursorPage<BoardSummaryDto>> GetFollowingFeedPagedAsync(Guid userId, TimeCursor? cursor, int pageSize)
+        => throw new NotImplementedException();
+
     public Task<UserBoardStatsDto?> GetUserBoardStatsAsync(Guid userId) => throw new NotImplementedException();
 
     public Task<List<UserBoard>> GetByTagsAsync(IEnumerable<Tag> tags) => throw new NotImplementedException();
