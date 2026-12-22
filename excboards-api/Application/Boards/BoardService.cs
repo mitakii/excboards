@@ -135,12 +135,13 @@ public class BoardService(IBoardRepository boardRepository,
 
     public async Task<ErrorOr<CursorPage<BoardSummaryDto>>> GetLatestBoardsAsync(Guid? userId, TimeCursor? cursor, int pageSize)
     {
-        if (userId is null && cursor is null)
+        // for anonymous users(cached same for all)
+        if (userId is null)
         {
             return await cache.GetOrCreateAsync(
-                $"boards:latest:anon:{pageSize}",
-                (boardRepository, pageSize),
-                static async (state, _) => await state.boardRepository.GetLatestPagedAsync(null, null, state.pageSize),
+                $"boards:latest:anon:{pageSize}:{cursor?.ToString() ?? "first"}",
+                (boardRepository, cursor, pageSize),
+                static async (state, _) => await state.boardRepository.GetLatestPagedAsync(null, state.cursor, state.pageSize),
                 LatestFeedEntryOptions);
         }
 

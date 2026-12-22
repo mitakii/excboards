@@ -15,8 +15,6 @@ public class UserRepository(UserManager<User> userManager) : IUserRepository
             .AsNoTracking()
             .Where(u => EF.Functions.ILike(u.UserName!, $"%{query}%"));
 
-        int? total = cursor is null ? await q.CountAsync() : null;
-        
         if (cursor is { } c)
             q = q.Where(u => EF.Functions.GreaterThan(
                 ValueTuple.Create(u.UserName, u.Id), ValueTuple.Create(c.Key, c.Id)));
@@ -34,6 +32,6 @@ public class UserRepository(UserManager<User> userManager) : IUserRepository
             })
             .ToListAsync();
 
-        return CursorPaging.Build(data, pageSize, total, u => new PageCursor(u.Username, u.UserId).ToString());
+        return CursorPaging.Build(data, pageSize, null, u => new PageCursor(u.Username, u.UserId).ToString());
     }
 }
