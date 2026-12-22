@@ -48,7 +48,7 @@ public sealed class RoomMember : IAsyncDisposable
             throw new InvalidOperationException($"login {Username}: {(int)res.StatusCode}");
     }
 
-    public async Task ConnectAsync(LatencyRecorder fanout, Action onReceived, Action onReconnect, CancellationToken ct)
+    public async Task ConnectAsync(Action<long> onFanout, Action onReceived, Action onReconnect, CancellationToken ct)
     {
         _hub = new HubConnectionBuilder()
             .WithUrl($"{_config.BaseUrl}/hubs/canvas", o =>
@@ -77,7 +77,7 @@ public sealed class RoomMember : IAsyncDisposable
             {
                 if (el.TryGetProperty("customData", out var cd) && cd.TryGetProperty("sentAt", out var sentAt)
                     && sentAt.TryGetInt64(out var ts))
-                    fanout.RecordSince(ts);
+                    onFanout(ts);
             }
         });
         _hub.On<long, string>("SceneSaved", (_, _) => { });

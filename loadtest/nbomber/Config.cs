@@ -9,6 +9,12 @@ public sealed record Config
     public int MembersPerRoom { get; init; } = 4;
     public TimeSpan Duration { get; init; } = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// Stepped run instead of ROOMS/DURATION: rooms per step, each a 30 s ramp + 90 s hold (the
+    /// same steps as loadtest/k6/lib/steps.js). Empty = constant ROOMS for DURATION.
+    /// </summary>
+    public int[] RoomSteps { get; init; } = [];
+
     /// <summary>Broadcasts per drawing burst (one every BroadcastIntervalMs, like useCanvasHub.ts).</summary>
     public int BurstTicksMin { get; init; } = 10;
     public int BurstTicksMax { get; init; } = 40;
@@ -42,6 +48,9 @@ public sealed record Config
             Rooms = Int("ROOMS", d.Rooms),
             MembersPerRoom = Math.Clamp(Int("MEMBERS", d.MembersPerRoom), 1, 4),
             Duration = TimeSpan.FromSeconds(Int("DURATION", (int)d.Duration.TotalSeconds)),
+            RoomSteps = (Env("ROOM_STEPS") ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(int.Parse).Where(n => n > 0).ToArray(),
             BurstTicksMin = Int("BURST_TICKS_MIN", d.BurstTicksMin),
             BurstTicksMax = Int("BURST_TICKS_MAX", d.BurstTicksMax),
             BroadcastIntervalMs = Int("BROADCAST_INTERVAL_MS", d.BroadcastIntervalMs),

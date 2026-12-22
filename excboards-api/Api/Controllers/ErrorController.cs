@@ -6,7 +6,7 @@ namespace excboards_api.Controllers;
 public class ErrorController : ControllerBase
 {
     [Route("/error")]
-    [HttpGet]
+    [ApiExplorerSettings(IgnoreApi = true)]
     public IActionResult Error()
     {
         return Problem(title: "Internal Server Error", statusCode: 500);

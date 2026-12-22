@@ -244,6 +244,9 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("Created", "Id")
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
                     b.HasIndex("IsPublished", "Updated");
 
                     b.HasIndex("UserId", "NormalizedName")

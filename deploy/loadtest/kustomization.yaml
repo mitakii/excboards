@@ -6,7 +6,7 @@
 #   1. On the dev Postgres machine (see secret.example.yaml for pg_hba / max_connections):
 #        CREATE ROLE excb_lt LOGIN PASSWORD '...';
 #        CREATE DATABASE excboards_loadtest OWNER excb_lt;
-#   2. Check 192.168.100.249 (RustFS's MetalLB IP, see rustfs.yaml) is free.
+#   2. Start S3 storage on the load-generator machine: see loadtest/rustfs/docker-compose.yml.
 #   3. kubectl create namespace excboards-loadtest
 #      cp secret.example.yaml secret.yaml   # gitignored; fill in
 #      kubectl apply -f secret.yaml
@@ -28,7 +28,8 @@ namespace: excboards-loadtest
 
 resources:
   - ../../k8s/
-  - rustfs.yaml
+  # rustfs.yaml: S3 now runs in Docker on the load-generator machine (loadtest/rustfs/),
+  # so storage doesn't take CPU from the nodes. Re-add it to run RustFS in-cluster again.
 
 patches:
   - path: config-patch.yaml
