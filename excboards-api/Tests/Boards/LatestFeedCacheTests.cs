@@ -46,16 +46,29 @@ public class LatestFeedCacheTests
     }
 
     [Fact]
-    public async Task Logged_in_viewers_and_later_pages_always_hit_the_repository()
+    public async Task Logged_in_viewers_always_hit_the_repository()
     {
         var user = Guid.NewGuid();
         var cursor = new TimeCursor(DateTime.UtcNow, Guid.NewGuid());
 
         await _service.GetLatestBoardsAsync(user, null, 10);
         await _service.GetLatestBoardsAsync(user, null, 10);
-        await _service.GetLatestBoardsAsync(null, cursor, 10);
-        await _service.GetLatestBoardsAsync(null, cursor, 10);
+        await _service.GetLatestBoardsAsync(user, cursor, 10);
+        await _service.GetLatestBoardsAsync(user, cursor, 10);
 
         Assert.Equal(4, _boards.LatestCalls.Count);
+    }
+
+    [Fact]
+    public async Task Anonymous_cursor_pages_are_cached_per_cursor()
+    {
+        var page2 = new TimeCursor(DateTime.UtcNow, Guid.NewGuid());
+        var page3 = new TimeCursor(DateTime.UtcNow.AddMinutes(-1), Guid.NewGuid());
+
+        await _service.GetLatestBoardsAsync(null, page2, 10);
+        await _service.GetLatestBoardsAsync(null, page2, 10);
+        await _service.GetLatestBoardsAsync(null, page3, 10);
+
+        Assert.Equal(2, _boards.LatestCalls.Count);
     }
 }

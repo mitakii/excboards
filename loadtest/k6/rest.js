@@ -14,6 +14,7 @@ import { SharedArray } from 'k6/data';
 import { BASE_URL, PROFILE, ELEMENTS, SEED_DIR, baseOptions, parseUsers } from './lib/config.js';
 import { login, authed } from './lib/auth.js';
 import { loadElements, mutate, newScene, saveScene } from './lib/scene.js';
+import { searchTerm } from './lib/search.js';
 
 const users = new SharedArray('users', () => parseUsers(open(`${SEED_DIR}/seed-users.csv`)));
 
@@ -146,7 +147,6 @@ const pick = (arr) => arr[rand(arr.length)];
 const read = (name) => ({ tags: { name, kind: 'read' } });
 
 // ------------------------------------------------------------------------------------- browse
-const SEARCH_TERMS = ['load', 'test', 'board', 'room', 'board 1', 'test board 2'];
 
 export function browse() {
   let page;
@@ -195,9 +195,8 @@ export function browse() {
 
   if (Math.random() < 0.3) {
     group('search', () => {
-      const q = encodeURIComponent(pick(SEARCH_TERMS));
       const kind = pick(['board', 'tag', 'user']);
-      const term = kind === 'tag' ? 'lt-' : kind === 'user' ? 'lt_user_0' : q;
+      const term = encodeURIComponent(searchTerm[kind]());
       check(http.get(`${BASE_URL}/api/search/${kind}?query=${term}&pageSize=10`, read(`GET /api/search/${kind}`)), {
         'search 200': (r) => r.status === 200,
       });

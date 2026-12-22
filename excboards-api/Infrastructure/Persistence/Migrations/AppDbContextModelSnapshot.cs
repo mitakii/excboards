@@ -465,6 +465,14 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
+                    b.HasIndex("UserName")
+                        .HasDatabaseName("IX_AspNetUsers_UserName_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("UserName"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("UserName"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("UserName", "Id");
+
                     b.ToTable("AspNetUsers", (string)null);
                 });
 

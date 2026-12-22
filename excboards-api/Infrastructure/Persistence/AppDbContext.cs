@@ -30,6 +30,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<User>(u =>
         {
             u.Property(x => x.BanReason).HasMaxLength(500);
+            u.HasIndex(x => x.UserName).HasMethod("gin").HasOperators("gin_trgm_ops")
+                .HasDatabaseName("IX_AspNetUsers_UserName_trgm");
+            u.HasIndex(x => new { x.UserName, x.Id });
         });
 
         builder.Entity<AdminAuditLog>(a =>
