@@ -103,10 +103,12 @@ public class BoardRepository(AppDbContext context) : IBoardRepository
 
     public Task<CursorPage<BoardSummaryDto>> SearchAsync(Guid? currentUserId, string query, TimeCursor? cursor, int pageSize)
     {
+        // pattern is inlined as a SQL constant, not a parameter
+        var pattern = $"%{query}%";
         var q = VisibleBoards()
             .Where(ub => (
-                EF.Functions.ILike(ub.Name, $"%{query}%") ||
-                EF.Functions.ILike(ub.Description, $"%{query}%")) &&
+                EF.Functions.ILike(ub.Name, EF.Constant(pattern)) ||
+                EF.Functions.ILike(ub.Description, EF.Constant(pattern))) &&
                          (ub.IsPublished || 
                           currentUserId == ub.UserId || 
                           ub.Collaborators.Any(c => c.UserId == currentUserId)));

@@ -11,9 +11,11 @@ public class UserRepository(UserManager<User> userManager) : IUserRepository
 {
     public async Task<CursorPage<UserDto>> SearchUsersAsync(string query, PageCursor? cursor, int pageSize)
     {
+        // use inline SQL constant 
+        var pattern = $"%{query}%";
         var q = userManager.Users
             .AsNoTracking()
-            .Where(u => EF.Functions.ILike(u.UserName!, $"%{query}%"));
+            .Where(u => EF.Functions.ILike(u.UserName!, EF.Constant(pattern)));
 
         if (cursor is { } c)
             q = q.Where(u => EF.Functions.GreaterThan(
