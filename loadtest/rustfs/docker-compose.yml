@@ -1,0 +1,29 @@
+# S3 storage for the loadtest stack, run on the load-generator machine (192.168.100.8) instead of
+# inside the cluster: in-cluster RustFS took ~2 cores from the nodes, which prod doesn't pay (R2).
+#
+#   cd loadtest/rustfs
+#   cp .env.example .env        # same keys as S3__AccessKey / S3__SecretKey in the loadtest secret
+#   sudo docker compose up -d
+#   curl -s -o /dev/null -w "%{http_code}\n" http://192.168.100.8:9000/   # 403 = up (needs auth)
+#
+# The loadtest secret then points at it: S3__ServiceURL=http://192.168.100.8:9000
+# Data lives in a named volume (ext4 on the NVMe disk, ~2-5 GB for 50k scenes + test uploads);
+# wipe with: sudo docker compose down -v
+services:
+  rustfs:
+    image: rustfs/rustfs:1.0.1
+    container_name: excboards-lt-rustfs
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set in .env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set in .env}
+    volumes:
+      - rustfs-data:/data
+
+volumes:
+  rustfs-data:

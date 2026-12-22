@@ -81,10 +81,21 @@ public class S3Storage
             InputStream = fileStream,
             // R2 doesn't support streaming SigV4 (aws-chunked) uploads. Unsigned payloads are
             // only allowed over HTTPS, so local plain-HTTP backends keep the signed path.
-            DisablePayloadSigning = _scheme == Uri.UriSchemeHttps
+            DisablePayloadSigning = _scheme == Uri.UriSchemeHttps,
+            AutoCloseStream = false
         };
 
-        await _client.PutObjectAsync(request);
+        try
+        {
+            await _client.PutObjectAsync(request);
+        }
+        catch (AmazonS3Exception ex) when (_autoCreateBucket && ex.ErrorCode == "NoSuchBucket" && fileStream.CanSeek)
+        {
+            _bucketEnsured = false;
+            await EnsureBucketExistsAsync();
+            fileStream.Position = 0;
+            await _client.PutObjectAsync(request);
+        }
     }
 
     public async Task<Stream> GetFileAsync(string key)

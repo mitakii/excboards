@@ -104,6 +104,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasIndex(x => x.UserId);
             b.HasIndex(x => new { x.IsPublished, x.Updated });
+            b.HasIndex(x => new { x.Created, x.Id }).HasFilter("\"DeletedAt\" IS NULL");
             b.HasIndex(x => new { x.UserId, x.PublishedAt });
             b.HasIndex(x => new { x.UserId, x.NormalizedName }).IsUnique();
             b.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");

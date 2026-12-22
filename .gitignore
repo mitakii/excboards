@@ -260,3 +260,4 @@ loadtest/**/results/
 loadtest/nbomber/reports*/
 loadtest/nbomber/bin/
 loadtest/nbomber/obj/
+loadtest/rustfs/.env

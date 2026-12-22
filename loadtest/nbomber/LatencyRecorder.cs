@@ -18,9 +18,11 @@ public sealed class LatencyRecorder
 
     public static long Now() => Stopwatch.GetTimestamp();
 
-    public void RecordSince(long startTimestamp)
+    public void RecordSince(long startTimestamp) =>
+        RecordMs(Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
+
+    public void RecordMs(double ms)
     {
-        var ms = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
         var bucket = (int)Math.Min(Buckets, Math.Max(0, ms / BucketMs));
         Interlocked.Increment(ref _counts[bucket]);
         Interlocked.Increment(ref _total);
